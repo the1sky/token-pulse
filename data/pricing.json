@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.1",
+  "updated_at": "2026-11-15",
+  "note": "Calibrated API-equivalent list rates in USD per 1M tokens (in, cache_read, cache_write_5m, out). Subscription in-quota cash cost is $0.",
+  "rules": [
+    { "match": "gemini 4 hydrogen", "vendor": "google", "tier": "L3", "in": 1.50, "cache_read": 0.075, "cache_write": 1.50, "out": 7.50 },
+    { "match": "gemini-4-hydrogen", "vendor": "google", "tier": "L3", "in": 1.50, "cache_read": 0.075, "cache_write": 1.50, "out": 7.50 },
+    { "match": "flash", "vendor": "google", "tier": "L3", "in": 0.75, "cache_read": 0.075, "cache_write": 0.75, "out": 3.75 },
+    { "match": "gemini 4", "vendor": "google", "tier": "L1", "in": 2.00, "cache_read": 0.10, "cache_write": 2.00, "out": 10.00 },
+    { "match": "gemini-4", "vendor": "google", "tier": "L1", "in": 2.00, "cache_read": 0.10, "cache_write": 2.00, "out": 10.00 },
+    { "match": "gemini 3", "vendor": "google", "tier": "L2", "in": 2.00, "cache_read": 0.20, "cache_write": 2.00, "out": 12.00 },
+    { "match": "gemini-3", "vendor": "google", "tier": "L2", "in": 2.00, "cache_read": 0.20, "cache_write": 2.00, "out": 12.00 },
+    { "match": "fable-5-1", "vendor": "anthropic", "tier": "L1", "in": 10.00, "cache_read": 0.25, "cache_write": 12.50, "out": 50.00 },
+    { "match": "mythos-5-1", "vendor": "anthropic", "tier": "L1", "in": 10.00, "cache_read": 0.25, "cache_write": 12.50, "out": 50.00 },
+    { "match": "fable", "vendor": "anthropic", "tier": "L1", "in": 10.00, "cache_read": 1.00, "cache_write": 12.50, "out": 50.00 },
+    { "match": "mythos", "vendor": "anthropic", "tier": "L1", "in": 10.00, "cache_read": 1.00, "cache_write": 12.50, "out": 50.00 },
+    { "match": "opus-5-5", "vendor": "anthropic", "tier": "L1", "in": 4.00, "cache_read": 0.20, "cache_write": 5.00, "out": 20.00 },
+    { "match": "opus 5.5", "vendor": "anthropic", "tier": "L1", "in": 4.00, "cache_read": 0.20, "cache_write": 5.00, "out": 20.00 },
+    { "match": "opus", "vendor": "anthropic", "tier": "L1", "in": 5.00, "cache_read": 0.50, "cache_write": 6.25, "out": 25.00 },
+    { "match": "sonnet-5-5", "vendor": "anthropic", "tier": "L2", "in": 2.00, "cache_read": 0.20, "cache_write": 2.50, "out": 10.00 },
+    { "match": "sonnet 5.5", "vendor": "anthropic", "tier": "L2", "in": 2.00, "cache_read": 0.10, "cache_write": 2.50, "out": 10.00 },
+    { "match": "sonnet-5", "vendor": "anthropic", "tier": "L2", "in": 2.00, "cache_read": 0.20, "cache_write": 2.50, "out": 10.00 },
+    { "match": "sonnet 5", "vendor": "anthropic", "tier": "L2", "in": 2.00, "cache_read": 0.20, "cache_write": 2.50, "out": 10.00 },
+    { "match": "sonnet", "vendor": "anthropic", "tier": "L2", "in": 3.00, "cache_read": 0.30, "cache_write": 3.75, "out": 15.00 },
+    { "match": "haiku", "vendor": "anthropic", "tier": "L3", "in": 1.00, "cache_read": 0.10, "cache_write": 1.25, "out": 5.00 },
+    { "match": "gpt-6-astra", "vendor": "openai", "tier": "L1", "in": 10.00, "cache_read": 1.00, "cache_write": 12.50, "out": 50.00, "long_ctx": 272000 },
+    { "match": "gpt-6.1-sol", "vendor": "openai", "tier": "L2", "in": 2.00, "cache_read": 0.10, "cache_write": 2.50, "out": 10.00, "long_ctx": 272000 },
+    { "match": "gpt-6-sol", "vendor": "openai", "tier": "L2", "in": 2.00, "cache_read": 0.20, "cache_write": 2.50, "out": 10.00, "long_ctx": 272000 },
+    { "match": "gpt-5.6-sol", "vendor": "openai", "tier": "L2", "in": 4.00, "cache_read": 0.40, "cache_write": 5.00, "out": 20.00, "long_ctx": 272000 },
+    { "match": "luna", "vendor": "openai", "tier": "L3", "in": 0.50, "cache_read": 0.05, "cache_write": 0.625, "out": 2.00 }
+  ],
+  "default": { "vendor": "other", "tier": "L2", "in": 2.00, "cache_read": 0.10, "cache_write": 2.00, "out": 10.00 }
+}
