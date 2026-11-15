@@ -75,21 +75,25 @@ bash ~/.agents/skills/token-pulse/install.sh agy
 从已安装的技能目录执行时，脚本会自动识别所属宿主端：
 
 ```bash
-# 统计近 30 个活跃日并在默认浏览器打开交互看板
+# 统计近 30 个自然日并在默认浏览器打开交互看板
 python3 ~/.claude/skills/token-pulse/scripts/token_pulse.py --days 30 --html ~/.cache/token-pulse/claude_monitor.html --open
+
+# 按用户意图传入精确起止日期、默认视图与语言（如“近一个月消耗”）
+python3 ~/.gemini/config/skills/token-pulse/scripts/token_pulse.py --since 2026-10-16 --until 2026-11-15 --mode cost --lang zh --html ~/.cache/token-pulse/agy_monitor.html
 
 # 全量历史（--days 0）导出结构化 JSON
 python3 ~/.codex/skills/token-pulse/scripts/token_pulse.py --days 0 --json
-
-# 显式指定宿主端与初始语言（--host / --lang）
-python3 ~/.agents/skills/token-pulse/scripts/token_pulse.py --host agy --lang zh --days 30 --html ~/.cache/token-pulse/agy_monitor.html
 ```
 
 ### CLI 参数说明
 
 | 参数 | 默认值 | 说明 |
 | :--- | :--- | :--- |
-| `--days <N>` | `30` | 统计最近 `<N>` 个有消耗的活跃日（`0` 表示统计全量历史）。 |
+| `--days <N>` | `30` | 统计最近 `<N>` 个**自然日**（`1` 为今日，`0` 表示全量历史）。 |
+| `--since <YYYY-MM-DD>` | `""` | 精确起始日期（闭区间，如 `--since 2026-10-16`）。 |
+| `--until <YYYY-MM-DD>` | `""` | 精确结束日期（闭区间，仅传 `--since` 时默认截至今日）。 |
+| `--active-days <N>` | `0` | 按最近 `<N>` 个有消耗的**活跃日**切片（`0` 表示不限）。 |
+| `--mode <tab>` | `ctx` | 看板默认激活页签（`ctx` \| `audit` \| `eff` \| `cost` \| `unit` \| `table`）。 |
 | `--host <auto\|agy\|claude\|codex>` | `auto` | 目标宿主端（`auto` 根据技能安装路径或环境变量自动识别）。 |
 | `--lang <auto\|en\|zh>` | `auto` | 看板初始语言（`auto` 跟随浏览器语言，页面右上角支持实时切换 `EN / 中文`）。 |
 | `--html <path>` | `""` | 输出零外部依赖的交互式 HTML 监测看板文件。 |

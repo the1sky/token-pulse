@@ -8,6 +8,26 @@ set -euo pipefail
 SRC_DIR="$(cd "$(dirname "$0")" && pwd)"
 chmod +x "$SRC_DIR/scripts/token_pulse.py"
 
+write_param_section() {
+  cat <<'EOF'
+> **Read-Only Runtime Rule**: Never modify `scripts/token_pulse.py` or `data/pricing.json` during usage queries. Translate the user's natural-language intent exclusively into CLI flags.
+
+## Intent-Driven CLI Parameters
+
+Infer exact flags and values from the user's prompt (resolve relative dates against current local date):
+
+- **Time Window**:
+  - Unspecified / default: `--days 30` (rolling 30 calendar days)
+  - Today ("今天 / today"): `--days 1`
+  - Past `N` calendar days ("近 7 天 / past 14 days"): `--days <N>`
+  - Exact calendar span ("近一个月 / 本月 / 10月 / 昨天 / YYYY-MM-DD..YYYY-MM-DD"): `--since <YYYY-MM-DD> --until <YYYY-MM-DD>`
+  - Recent `N` active days ("最近 15 个活跃日"): `--active-days <N>`
+  - Full all-time history ("全部历史 / all time"): `--days 0`
+- **Initial Tab (`--mode`)**: `ctx` (context bloat, default) | `audit` (cache & leaks) | `eff` (efficiency score) | `cost` (daily spend) | `unit` (per-step cost) | `table` (daily ledger)
+- **Language (`--lang`)**: `zh` (Chinese prompt) | `en` (English prompt) | `auto`
+EOF
+}
+
 install_host_skill() {
   local host_key="$1"
   local dst="$2"
@@ -19,7 +39,8 @@ install_host_skill() {
   cp -f "$SRC_DIR/data/pricing.json" "$dst/data/pricing.json"
 
   if [ "$host_key" = "agy" ]; then
-    cat > "$dst/SKILL.md" <<'EOF'
+    {
+      cat <<'EOF'
 ---
 name: token-pulse
 description: Use when the user asks to check daily or historical token usage, estimate API-equivalent cost, inspect cache hit rates or context bloat, or track token efficiency scores and optimization recommendations.
@@ -29,18 +50,24 @@ description: Use when the user asks to check daily or historical token usage, es
 
 Analyzes **Google Antigravity** local transcripts (`~/.gemini/antigravity*/brain`) with deduplicated step pricing, **context-window data-type attribution (`窗口数据`)**, cache-bust attribution (`计费漏损`), daily efficiency scoring (0–100), and tailored optimization prescriptions.
 
+EOF
+      write_param_section
+      cat <<'EOF'
+
 ## Execution & Delivery
 
-1. Generate the single-host dashboard (`< 0.1s` incremental cache at `~/.cache/token-pulse/cache_agy.json`):
+1. Run `token_pulse.py` passing CLI flags derived from user intent (`< 0.1s` incremental cache at `~/.cache/token-pulse/cache_agy.json`):
    ```bash
-   python3 ~/.gemini/config/skills/token-pulse/scripts/token_pulse.py --days 30 --html ~/.cache/token-pulse/agy_monitor.html
+   python3 ~/.gemini/config/skills/token-pulse/scripts/token_pulse.py <intent-flags> --html ~/.cache/token-pulse/agy_monitor.html
    ```
-   *(Pass `--days 0` for all-time history or `--json` for structured metrics.)*
+   *(Pass `--json` instead of `--html` if the user only asks for raw numbers.)*
 2. Read `~/.cache/token-pulse/agy_monitor.html` and write it into `<Artifact Directory Path>/token_pulse_monitor.html` via native `write_file` with `ArtifactMetadata: {UserFacing: true, RequestFeedback: false}`.
 3. Embed with `<agent-embed src="file:///<Artifact Directory Path>/token_pulse_monitor.html"></agent-embed>` (no `height` attribute) and keep chat prose strictly `≤ 250` characters (core conclusion + anomalies + clickable `file://` link; escape `$` as `\$`).
 EOF
+    } > "$dst/SKILL.md"
   elif [ "$host_key" = "claude" ]; then
-    cat > "$dst/SKILL.md" <<'EOF'
+    {
+      cat <<'EOF'
 ---
 name: token-pulse
 description: Use when the user asks to check daily or historical token usage, estimate API-equivalent cost, inspect cache hit rates or context bloat, or track token efficiency scores and optimization recommendations.
@@ -50,17 +77,23 @@ description: Use when the user asks to check daily or historical token usage, es
 
 Analyzes **Claude Code** local session & subagent logs (`~/.claude/projects/**/*.jsonl`) with streaming-chunk deduplication, `5m`/`1h` cache-write pricing, **context-window data-type attribution (`窗口数据`)**, daily efficiency scoring (0–100), and tailored optimization prescriptions.
 
+EOF
+      write_param_section
+      cat <<'EOF'
+
 ## Execution & Delivery
 
-1. Generate and open the standalone interactive dashboard (`< 0.15s` incremental cache at `~/.cache/token-pulse/cache_claude.json`):
+1. Generate and open the standalone interactive dashboard passing CLI flags derived from user intent (`< 0.15s` incremental cache at `~/.cache/token-pulse/cache_claude.json`):
    ```bash
-   python3 ~/.claude/skills/token-pulse/scripts/token_pulse.py --days 30 --html ~/.cache/token-pulse/claude_monitor.html --open
+   python3 ~/.claude/skills/token-pulse/scripts/token_pulse.py <intent-flags> --html ~/.cache/token-pulse/claude_monitor.html --open
    ```
-   *(Omit `--open` in headless/SSH sessions; pass `--days 0` for full history or `--json` for raw JSON.)*
-2. Summarize the CLI output (`Efficiency Score`, `Uncached+Write Cost Share`, `TTL/Switch Busts`, `≥160K Deep Ratio`, and top prescription) concisely alongside the `.html` path.
+   *(Omit `--open` in headless/SSH sessions; pass `--json` for raw JSON.)*
+2. Summarize the CLI output (`window`, `Efficiency Score`, `Uncached+Write Cost Share`, `TTL/Switch Busts`, `≥160K Deep Ratio`, and top prescription) concisely alongside the `.html` path.
 EOF
+    } > "$dst/SKILL.md"
   elif [ "$host_key" = "codex" ]; then
-    cat > "$dst/SKILL.md" <<'EOF'
+    {
+      cat <<'EOF'
 ---
 name: token-pulse
 description: Use when the user asks to check daily or historical token usage, estimate API-equivalent cost, inspect cache hit rates or context bloat, or track token efficiency scores and optimization recommendations.
@@ -70,15 +103,20 @@ description: Use when the user asks to check daily or historical token usage, es
 
 Analyzes **OpenAI Codex** local sessions & `.jsonl.zst` archives (`~/.codex/{sessions,archived_sessions}`) with rollout deduplication, `>272K` long-context pricing, **context-window data-type attribution (`窗口数据`)**, daily efficiency scoring (0–100), and tailored optimization prescriptions.
 
+EOF
+      write_param_section
+      cat <<'EOF'
+
 ## Execution & Delivery
 
-1. Generate and open the standalone interactive dashboard (`< 0.1s` incremental cache at `~/.cache/token-pulse/cache_codex.json`):
+1. Generate and open the standalone interactive dashboard passing CLI flags derived from user intent (`< 0.1s` incremental cache at `~/.cache/token-pulse/cache_codex.json`):
    ```bash
-   python3 ~/.codex/skills/token-pulse/scripts/token_pulse.py --days 30 --html ~/.cache/token-pulse/codex_monitor.html --open
+   python3 ~/.codex/skills/token-pulse/scripts/token_pulse.py <intent-flags> --html ~/.cache/token-pulse/codex_monitor.html --open
    ```
-   *(Omit `--open` in headless/SSH sessions; pass `--days 0` for full history or `--json` for raw JSON.)*
-2. Summarize the CLI output (`Efficiency Score`, `Uncached Cost Share`, `TTL/Switch Busts`, `≥160K Deep Ratio`, and top prescription) concisely alongside the `.html` path.
+   *(Omit `--open` in headless/SSH sessions; pass `--json` for raw JSON.)*
+2. Summarize the CLI output (`window`, `Efficiency Score`, `Uncached Cost Share`, `TTL/Switch Busts`, `≥160K Deep Ratio`, and top prescription) concisely alongside the `.html` path.
 EOF
+    } > "$dst/SKILL.md"
   fi
 }
 

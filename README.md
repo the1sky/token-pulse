@@ -76,21 +76,25 @@ bash ~/.agents/skills/token-pulse/install.sh agy
 When executed from an installed skill folder, `token_pulse.py` automatically detects its host from its path/environment:
 
 ```bash
-# Recent 30 active days + generate interactive HTML dashboard
+# Rolling 30 calendar days + open interactive HTML dashboard
 python3 ~/.claude/skills/token-pulse/scripts/token_pulse.py --days 30 --html ~/.cache/token-pulse/claude_monitor.html --open
+
+# Exact calendar range + initial Daily Cost tab (driven by user intent)
+python3 ~/.gemini/config/skills/token-pulse/scripts/token_pulse.py --since 2026-10-16 --until 2026-11-15 --mode cost --lang zh --html ~/.cache/token-pulse/agy_monitor.html
 
 # Full all-time history (--days 0) as structured JSON
 python3 ~/.codex/skills/token-pulse/scripts/token_pulse.py --days 0 --json
-
-# Explicit host override (--host agy|claude|codex)
-python3 ~/.agents/skills/token-pulse/scripts/token_pulse.py --host agy --days 30 --html ~/.cache/token-pulse/agy_monitor.html
 ```
 
 ### CLI Options
 
 | Flag | Default | Description |
 | :--- | :--- | :--- |
-| `--days <N>` | `30` | Number of most recent **active** days to analyze (`0` = all history). |
+| `--days <N>` | `30` | Rolling `<N>` **calendar** days ending today/`--until` (`1` = today, `0` = all-time history). |
+| `--since <YYYY-MM-DD>` | `""` | Inclusive start date (e.g., `--since 2026-10-16` for exact month/custom span). |
+| `--until <YYYY-MM-DD>` | `""` | Inclusive end date (defaults to today when `--since` is set). |
+| `--active-days <N>` | `0` | Slice the most recent `<N>` **active** days with recorded sessions (`0` = unlimited). |
+| `--mode <tab>` | `ctx` | Initial active tab (`ctx` \| `audit` \| `eff` \| `cost` \| `unit` \| `table`). |
 | `--host <auto\|agy\|claude\|codex>` | `auto` | Target host (`auto` resolves from installed `<skill-dir>` path or agent env vars). |
 | `--lang <auto\|en\|zh>` | `auto` | Initial dashboard UI language (`auto` follows browser locale; toggleable live in UI). |
 | `--html <path>` | `""` | Write self-contained interactive HTML dashboard to `<path>`. |

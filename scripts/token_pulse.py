@@ -20,7 +20,7 @@ import subprocess
 import sys
 import webbrowser
 from collections import defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -840,10 +840,51 @@ def uid_id_ok(m: Any) -> bool:
 # Payload Assembly & Efficiency Scoring
 # ---------------------------------------------------------------------------
 
-def build_host_summary(days_map: Dict[str, Dict[str, Any]], days_limit: int) -> Dict[str, Any]:
+def parse_ymd(val: str) -> date:
+    return datetime.strptime(val.strip(), "%Y-%m-%d").date()
+
+
+def build_host_summary(
+    days_map: Dict[str, Dict[str, Any]],
+    days_limit: Optional[int] = None,
+    active_days: int = 0,
+    since_str: str = "",
+    until_str: str = "",
+) -> Dict[str, Any]:
     sorted_days = sorted(days_map.keys())
-    if days_limit > 0 and len(sorted_days) > days_limit:
-        sorted_days = sorted_days[-days_limit:]
+    today_d = datetime.now(TZ).date()
+    win_start: Optional[date] = None
+    win_end: Optional[date] = None
+
+    if since_str and until_str:
+        win_start = parse_ymd(since_str)
+        win_end = parse_ymd(until_str)
+    elif since_str:
+        win_start = parse_ymd(since_str)
+        win_end = (win_start + timedelta(days=days_limit - 1)) if (days_limit is not None and days_limit > 0) else today_d
+    elif until_str:
+        win_end = parse_ymd(until_str)
+        win_start = (win_end - timedelta(days=days_limit - 1)) if (days_limit is not None and days_limit > 0) else None
+    else:
+        if days_limit is not None:
+            if days_limit > 0:
+                win_end = today_d
+                win_start = today_d - timedelta(days=days_limit - 1)
+        elif active_days <= 0:
+            win_end = today_d
+            win_start = today_d - timedelta(days=29)
+
+    if win_start and win_end and win_start > win_end:
+        raise ValueError(f"--since ({win_start}) cannot be later than --until ({win_end})")
+
+    if win_start is not None:
+        s_iso = win_start.strftime("%Y-%m-%d")
+        sorted_days = [d for d in sorted_days if d >= s_iso]
+    if win_end is not None:
+        e_iso = win_end.strftime("%Y-%m-%d")
+        sorted_days = [d for d in sorted_days if d <= e_iso]
+    if active_days > 0:
+        sorted_days = sorted_days[-active_days:]
 
     rows = []
     tot = empty_bucket()
@@ -898,7 +939,7 @@ def build_host_summary(days_map: Dict[str, Dict[str, Any]], days_limit: int) -> 
     avg_eff = round(sum(r[7] * r[1] for r in rows) / ts) if rows else 0
     est_save_pct = min(45, max(12, round(
         (tot["ttl_cost"] * 0.70 + tot["sw_cost"] * 0.75 + tot["deep_cost"] * 0.28 + tot["out_cost"] * 0.22) / t_cost * 100.0
-    )))
+    ))) if tot["s"] > 0 else 0
 
     cats_tot = tot.get("cats") or {}
     tot_added = max(1, sum(v[0] for v in cats_tot.values()))
@@ -966,6 +1007,8 @@ def build_host_summary(days_map: Dict[str, Dict[str, Any]], days_limit: int) -> 
             "latestEff": rows[-1][7] if rows else 0,
             "startDate": rows[0][0] if rows else "-",
             "latestDate": rows[-1][0] if rows else "-",
+            "winStart": win_start.strftime("%Y-%m-%d") if win_start else (rows[0][0] if rows else "-"),
+            "winEnd": win_end.strftime("%Y-%m-%d") if win_end else (rows[-1][0] if rows else "-"),
             "latestCost": rows[-1][2] if rows else 0.0,
         },
     }
@@ -1064,7 +1107,9 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     const initLang = DATA.lang === "en" || DATA.lang === "zh"
       ? DATA.lang
       : ((navigator.language || "").toLowerCase().startsWith("zh") ? "zh" : "en");
-    let state = { mode: "ctx", lang: initLang, pinnedIdx: null, hoverIdx: -1, showAllTable: false };
+    const validModes = ["ctx", "audit", "eff", "cost", "unit", "table"];
+    const initMode = validModes.includes(DATA.mode) ? DATA.mode : "ctx";
+    let state = { mode: initMode, lang: initLang, pinnedIdx: null, hoverIdx: -1, showAllTable: false };
 
     const CAT_EN = {
       file_read: "File & Code Reads",
@@ -1094,16 +1139,20 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     const catName = (ckey, zhLbl) => state.lang === "en" ? (CAT_EN[ckey] || ckey) : zhLbl;
     const scoreColor = (s) => s >= 75 ? "var(--success)" : (s >= 58 ? "var(--warning)" : "var(--error)");
 
+    const fmtShortD = (s) => (s && s.length >= 10) ? s.slice(5) : (s || "-");
+
     function renderKPIs() {
       const k = S.kpi, b = S.bench, c = S.ctx, en = state.lang === "en";
+      const ws = k.winStart || k.startDate, we = k.winEnd || k.latestDate;
+      const winSpan = (ws && ws !== "-") ? (ws === we ? fmtShortD(ws) : `${fmtShortD(ws)}~${fmtShortD(we)}`) : "-";
       const benchTxt = b ? (en ? `Best ${b.d}: ${b.eff}` : `标杆${b.d}: ${b.eff}分`) : (en ? `Avg ${k.avgEff}` : `均值 ${k.avgEff}分`);
       const statusLbl = k.latestEff >= 75 ? (en ? "Healthy" : "健康") : (k.latestEff >= 58 ? (en ? "Watch" : "亚健康") : (en ? "Alert" : "低效告警"));
-      document.getElementById("host-badge").textContent = en ? `${DATA.meta.name} · ${k.days} Active Days` : `${DATA.meta.name} · ${k.days}活跃日`;
+      document.getElementById("host-badge").textContent = en ? `${DATA.meta.name} · ${winSpan} (${k.days} active d)` : `${DATA.meta.name} · ${winSpan} (${k.days}活跃日)`;
       document.getElementById("lang-btn").textContent = en ? "中文" : "EN";
       document.getElementById("kpi-strip").innerHTML = `
         <div class="pr-2 border-r border-[var(--card-border)]">
           <div class="text-xs text-[var(--muted-foreground)] flex items-center justify-between">
-            <span>${en ? `Efficiency (${k.latestDate.slice(5)})` : `最新能效 (${k.latestDate.slice(5)})`}</span>
+            <span>${en ? `Efficiency (${fmtShortD(k.latestDate)})` : `最新能效 (${fmtShortD(k.latestDate)})`}</span>
             <span class="px-1.5 py-0.5 rounded bg-[var(--card)] font-medium" style="color:${scoreColor(k.latestEff)}">${statusLbl}</span>
           </div>
           <div class="mt-0.5 flex items-baseline gap-1.5">
@@ -1154,7 +1203,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         }
         document.getElementById("summary-banner").innerHTML = `
           <div>
-            <span class="font-semibold text-[var(--foreground)]">📊 Executive Summary (${k.startDate.slice(5)}~${k.latestDate.slice(5)}):</span>
+            <span class="font-semibold text-[var(--foreground)]">📊 Executive Summary (${winSpan}):</span>
             <span class="text-[var(--muted-foreground)]"><strong class="text-[var(--foreground)] font-mono">${k.steps.toLocaleString()}</strong> steps, <strong class="text-[var(--foreground)] font-mono">${fmtTok(k.tokens)}</strong> total (In <span class="font-mono text-[var(--foreground)]">${fmtTok(k.inTok)}</span> · Cache <span class="font-mono text-[var(--foreground)]">${fmtTok(k.crTok)}</span> · Out <span class="font-mono text-[var(--foreground)]">${fmtTok(k.outTok)}</span>), API-equiv <strong class="text-[var(--foreground)] font-mono">$${k.cost.toFixed(2)}</strong> ($${dailyAvg}/day · $${k.unitCost.toFixed(4)}/step).</span>
           </div>
           <div class="text-[var(--muted-foreground)]">
@@ -1170,7 +1219,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         }
         document.getElementById("summary-banner").innerHTML = `
           <div>
-            <span class="font-semibold text-[var(--foreground)]">📊 区间总结（${k.startDate.slice(5)}~${k.latestDate.slice(5)}）：</span>
+            <span class="font-semibold text-[var(--foreground)]">📊 区间总结（${winSpan}）：</span>
             <span class="text-[var(--muted-foreground)]">共 <strong class="text-[var(--foreground)] font-mono">${k.steps.toLocaleString()}</strong> 步，总量 <strong class="text-[var(--foreground)] font-mono">${fmtTok(k.tokens)}</strong>（输入 <span class="font-mono text-[var(--foreground)]">${fmtTok(k.inTok)}</span> · 缓存 <span class="font-mono text-[var(--foreground)]">${fmtTok(k.crTok)}</span> · 输出 <span class="font-mono text-[var(--foreground)]">${fmtTok(k.outTok)}</span>），等效 <strong class="text-[var(--foreground)] font-mono">$${k.cost.toFixed(2)}</strong>（日均 $${dailyAvg} · 单步 $${k.unitCost.toFixed(4)}）。</span>
           </div>
           <div class="text-[var(--muted-foreground)]">
@@ -1613,7 +1662,11 @@ def fmt_cn_tok(n: int) -> str:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Per-host Token Usage & Efficiency Monitor (auto-detects Antigravity / Claude Code / Codex)")
-    ap.add_argument("--days", type=int, default=30, help="Number of most recent active days to include (0 = all)")
+    ap.add_argument("--days", type=int, default=None, help="Rolling N calendar days ending today/--until (0 = all history; default: 30 when no range flag is set)")
+    ap.add_argument("--active-days", type=int, default=0, help="Keep most recent N active days with recorded sessions (0 = unlimited)")
+    ap.add_argument("--since", type=str, default="", help="Inclusive start date YYYY-MM-DD (e.g. 2026-10-16)")
+    ap.add_argument("--until", type=str, default="", help="Inclusive end date YYYY-MM-DD (e.g. 2026-11-15)")
+    ap.add_argument("--mode", choices=["ctx", "audit", "eff", "cost", "unit", "table"], default="ctx", help="Initial dashboard tab matching user intent")
     ap.add_argument("--host", choices=["auto", "agy", "claude", "codex"], default="auto", help="Host to analyze (default: auto-detect from installed skill path/env)")
     ap.add_argument("--lang", choices=["auto", "en", "zh"], default="auto", help="Dashboard UI language (auto / en / zh)")
     ap.add_argument("--html", type=str, default="", help="Output path for interactive HTML dashboard")
@@ -1645,11 +1698,22 @@ def main() -> int:
     except OSError:
         pass
 
-    summary = build_host_summary(days_map, args.days)
+    try:
+        summary = build_host_summary(
+            days_map,
+            days_limit=args.days,
+            active_days=args.active_days,
+            since_str=args.since,
+            until_str=args.until,
+        )
+    except ValueError as exc:
+        ap.error(str(exc))
+
     payload = {
         "generated_at": datetime.now(TZ).strftime("%Y-%m-%d %H:%M"),
         "host": host,
         "lang": args.lang,
+        "mode": args.mode,
         "meta": HOST_META[host],
         "summary": summary,
     }
@@ -1675,7 +1739,8 @@ def main() -> int:
         c = summary["ctx"]
         top_ctx = " / ".join(f"{it[1]} {it[4]}% (>8K×{it[7]})" for it in c["items"][:3])
         print(
-            f"[token-pulse {payload['generated_at']}] host={HOST_META[host]['name']} ({host}) | days={k['days']} | "
+            f"[token-pulse {payload['generated_at']}] host={HOST_META[host]['name']} ({host}) | "
+            f"window={k['winStart']}~{k['winEnd']} ({k['days']} active d) | "
             f"steps={k['steps']:,} | tokens={fmt_cn_tok(k['tokens'])} "
             f"(in={fmt_cn_tok(k['inTok'])} / cache={fmt_cn_tok(k['crTok'])} [{k['cacheRate']}%] / out={fmt_cn_tok(k['outTok'])}) | "
             f"cost=${k['cost']:,.2f} (${k['unitCost']:.4f}/step) | uncached_share={k['unShare']}% | "
