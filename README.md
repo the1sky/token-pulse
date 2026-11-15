@@ -1,10 +1,16 @@
 # Token Pulse (`token-pulse`)
 
+**English** | [简体中文](README.zh-CN.md)
+
 **Standalone per-host token usage, context-window data-type profiler, cache-leak auditor, and daily efficiency monitor (`0–100`)** for **Google Antigravity**, **Claude Code**, and **OpenAI Codex**.
+
+![Token Pulse Dashboard Preview](assets/preview-en.png)
+
+> *Sanitized synthetic demo snapshot above. Built-in 1-click **`EN / 中文`** toggle and light/dark theme adaptation included.*
 
 - **100% Local & Offline**: Parses only local session transcripts on your machine. Zero network telemetry, zero API keys, zero Python third-party package requirements (`Python 3.9+` standard library; optional `zstandard` or `zstd` CLI for compressed Codex `.jsonl.zst` archives).
 - **Strict Per-Host Isolation**: Installs an independent, self-contained skill folder into each coding agent (`~/.gemini/config/skills/token-pulse`, `~/.claude/skills/token-pulse`, `~/.codex/skills/token-pulse`). Each agent strictly analyzes **only its own** local logs using an isolated incremental cache (`< 0.25s` warm runs).
-- **Interactive Single-File Dashboard**: Generates a theme-adaptive HTML dashboard (`<agent-embed>` inline widget in Antigravity or standalone browser tab in Claude Code / Codex) with **Executive Summary**, **Context-Window Data-Type Breakdown**, **Billing Leak Audit**, **Daily Efficiency Score (`0–100`)**, and **Full Token Ledger (`Input` / `Cache` / `Output` / `Total`)**.
+- **Interactive Bilingual Dashboard**: Generates a theme-adaptive HTML dashboard (`<agent-embed>` inline widget in Antigravity or standalone browser tab in Claude Code / Codex) with **Executive Summary**, **Context-Window Data-Type Breakdown**, **Billing Leak Audit**, **Daily Efficiency Score (`0–100`)**, **Full Token Ledger (`Input` / `Cache` / `Output` / `Total`)**, and instant **`EN / 中文`** switching.
 
 ---
 
@@ -86,6 +92,7 @@ python3 ~/.agents/skills/token-pulse/scripts/token_pulse.py --host agy --days 30
 | :--- | :--- | :--- |
 | `--days <N>` | `30` | Number of most recent **active** days to analyze (`0` = all history). |
 | `--host <auto\|agy\|claude\|codex>` | `auto` | Target host (`auto` resolves from installed `<skill-dir>` path or agent env vars). |
+| `--lang <auto\|en\|zh>` | `auto` | Initial dashboard UI language (`auto` follows browser locale; toggleable live in UI). |
 | `--html <path>` | `""` | Write self-contained interactive HTML dashboard to `<path>`. |
 | `--open` | `false` | Open the generated HTML file in the system default browser. |
 | `--json` | `false` | Emit structured JSON (`kpi` + `ctx` breakdown) to `stdout`. |
@@ -134,10 +141,14 @@ API-equivalent list rates (`USD / 1M tokens` for `in`, `cache_read`, `cache_writ
 
 ```text
 token-pulse/
-├── README.md               # Documentation & natural-language install prompts
+├── README.md               # English documentation & natural-language prompts
+├── README.zh-CN.md         # Simplified Chinese documentation
 ├── SKILL.md                # Canonical skill instructions
 ├── install.sh              # Per-host standalone skill installer
 ├── LICENSE                 # MIT License
+├── assets/
+│   ├── preview-en.png      # Sanitized English dashboard preview
+│   └── preview-zh.png      # Sanitized Chinese dashboard preview
 ├── data/
 │   └── pricing.json        # Calibrated per-1M token pricing rules
 └── scripts/

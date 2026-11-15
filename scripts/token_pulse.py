@@ -54,23 +54,38 @@ HOST_META: Dict[str, Dict[str, Any]] = {
         "tips": [
             ["P0 · 严禁深水区中途切模 + >5分钟离席前先 /compact", "var(--error)", "缓存 TTL 约 5 分钟；>80K 上下文切模或隔夜续聊会按 10-20 倍全价重算整窗历史，恢复前先 <code>/compact</code> 或新开会话。"],
             ["P1 · 主动压缩水位前移至 150K（勿等 256K 自动压缩线）", "var(--warning)", "完成阶段闭环即执行 <code>/compact</code>，避开 >200K 阶梯涨价与后半程深水重复计费。"],
-            ["P2 · 探索与多文件检索下沉轻量级子代理", "var(--foreground)", "浏览器操作、日志排查与 ≥5 文件检索固定委派 <code>Flash / Hydrogen</code> 子智能体，主会话仅收精炼结论。"],
+            ["P2 · 探索与多文件检索下沉轻量级子代理", "var(--foreground)", "浏览器操作、日志排查与 ≥5 文件检索固定委派轻量级子智能体，主会话仅收精炼结论。"],
+        ],
+        "tips_en": [
+            ["P0 · Avoid Mid-Session Model Switches & >5m Idle Cache Breaks", "var(--error)", "Prompt cache TTL is ~5 min; switching models or resuming stale >80K threads re-bills context at 10-20x uncached rates. Run <code>/compact</code> first."],
+            ["P1 · Compact Proactively at ~150K (Before 256K Auto-Limit)", "var(--warning)", "Run <code>/compact</code> after each milestone to avoid >200K long-context surcharges and compounding deep-window drag."],
+            ["P2 · Offload Search & Browser Flows to Lightweight Subagents", "var(--foreground)", "Delegate ≥5-file exploration, log triage, and web UI steps to lightweight subagents; return concise summaries only."],
         ],
     },
     "claude": {
         "name": "Claude Code",
         "tips": [
             ["P0 · 严禁深水区切模 + >5分钟离席前先 /compact", "var(--error)", "5m/1h 缓存过期或中途切模会触发 1.25x-2.0x 写缓存与全量重算，隔夜续聊务必先 <code>/compact</code> 或 <code>/clear</code>。"],
-            ["P1 · 140K-160K 阶段断点主动 /compact", "var(--warning)", "Claude 无 256K 硬上限保护，放任上下文膨胀会导致 Opus 单步成本飙升至 $0.30+。"],
+            ["P1 · 140K-160K 阶段断点主动 /compact", "var(--warning)", "放任上下文无限膨胀会导致旗舰模型单步等效成本飙升至 $0.30+。"],
             ["P2 · 广度探索委派 Haiku / Sonnet 子代理（Task）", "var(--foreground)", "优先 <code>Grep</code> 切片读取替代全量 <code>Read</code>，大日志与代码检索隔离在轻量 <code>Task</code> 子窗口。"],
+        ],
+        "tips_en": [
+            ["P0 · Prevent >5m TTL Expiry & Mid-Thread Model Switches", "var(--error)", "Expired 5m/1h caches or model switches trigger 1.25x-2.0x cache-write rebuilds. Run <code>/compact</code> or <code>/clear</code> before resuming."],
+            ["P1 · Compact Proactively at 140K–160K Milestones", "var(--warning)", "Unbounded context growth drives flagship per-step cost past $0.30+; compact between distinct coding phases."],
+            ["P2 · Delegate Broad Exploration to Haiku / Sonnet Subagents", "var(--foreground)", "Prefer targeted <code>Grep</code> + sliced <code>Read</code> and isolate noisy test/search loops inside <code>Task</code> subagents."],
         ],
     },
     "codex": {
         "name": "OpenAI Codex",
         "tips": [
             ["P0 · 严禁深水区中途切模 + >5分钟离席前先 /compact", "var(--error)", "缓存断档或切换模型会触发高单价未命中重算，长任务中断恢复前先执行 <code>/compact</code>。"],
-            ["P1 · 严守 <250K 水位主动 /compact（避开 >272K 翻倍线）", "var(--warning)", "<code>gpt-6-astra</code> 超 272K 触发 2x 输入 / 1.5x 输出倍率，切勿拖到默认 600K 才压缩。"],
-            ["P2 · 常规编码用 gpt-6.1-sol / luna，攻坚再用 astra", "var(--foreground)", "检索、单测验证与常规实现优先使用轻量模型，仅复杂架构与疑难排障启用旗舰模型。"],
+            ["P1 · 严守 <250K 水位主动 /compact（避开 >272K 翻倍线）", "var(--warning)", "超 272K 上下文将触发 2x 输入 / 1.5x 输出倍率，切勿拖到默认窗口上限才压缩。"],
+            ["P2 · 常规编码用轻量/主力模型，复杂攻坚再用旗舰档", "var(--foreground)", "检索、单测验证与常规实现优先使用高性价比模型，仅复杂架构与疑难排障启用旗舰推理。"],
+        ],
+        "tips_en": [
+            ["P0 · Avoid Stale Resume & Mid-Session Model Switching", "var(--error)", "Cache breaks force full uncached prompt reprocessing; run <code>/compact</code> before resuming after idle breaks."],
+            ["P1 · Stay Under 250K Context (Avoid >272K 2x Multiplier)", "var(--warning)", "Crossing 272K context triggers 2x input / 1.5x output pricing tiers—compact well before hitting the max window."],
+            ["P2 · Route Routine Coding & Tests to Efficient Tiers", "var(--foreground)", "Use fast/standard tiers for search, boilerplate, and test loops; reserve flagship reasoning tiers for hard debugging."],
         ],
     },
 }
@@ -425,7 +440,7 @@ def aggregate_agy(cache_entries: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
                 return fm
             visited.add(cur)
             cur = parents.get(cur, "")
-        return "Gemini 4 Argon"
+        return "Gemini Pro"
 
     days_map: Dict[str, Dict[str, Any]] = {}
     for cid, pdata in parsed_by_cid.items():
@@ -670,7 +685,7 @@ def parse_codex_file(path: str) -> Tuple[str, Dict[str, Dict[str, Any]]]:
     prev_ts: Optional[datetime] = None
     prev_ctx = 0
     sys_base = 0
-    cur_model = "gpt-6.1-sol"
+    cur_model = "gpt-5"
     prev_cats: List[str] = []
     cur_cats: List[str] = []
     pend_u_chars = 0
@@ -965,7 +980,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Token Pulse · 能效监测看板</title>
+  <title>Token Pulse · Efficiency &amp; Context Monitor</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <style id="standalone-fallback">
     code { color: var(--code-foreground); }
@@ -980,14 +995,17 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
     <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
       <div class="inline-flex flex-wrap rounded-md border border-[var(--card-border)] bg-[var(--card)] p-0.5 gap-0.5" id="mode-tabs">
-        <button type="button" data-mode="ctx" class="px-2 py-1 rounded font-medium transition-colors">窗口数据</button>
-        <button type="button" data-mode="audit" class="px-2 py-1 rounded font-medium transition-colors">计费漏损</button>
-        <button type="button" data-mode="eff" class="px-2 py-1 rounded font-medium transition-colors">能效分</button>
-        <button type="button" data-mode="cost" class="px-2 py-1 rounded font-medium transition-colors">每日费用</button>
-        <button type="button" data-mode="unit" class="px-2 py-1 rounded font-medium transition-colors">单步均费</button>
-        <button type="button" data-mode="table" class="px-2 py-1 rounded font-medium transition-colors">明细表</button>
+        <button type="button" data-mode="ctx" class="px-2 py-1 rounded font-medium transition-colors"></button>
+        <button type="button" data-mode="audit" class="px-2 py-1 rounded font-medium transition-colors"></button>
+        <button type="button" data-mode="eff" class="px-2 py-1 rounded font-medium transition-colors"></button>
+        <button type="button" data-mode="cost" class="px-2 py-1 rounded font-medium transition-colors"></button>
+        <button type="button" data-mode="unit" class="px-2 py-1 rounded font-medium transition-colors"></button>
+        <button type="button" data-mode="table" class="px-2 py-1 rounded font-medium transition-colors"></button>
       </div>
-      <span id="host-badge" class="px-2 py-1 rounded border border-[var(--card-border)] bg-[var(--card)] text-[var(--muted-foreground)] font-mono"></span>
+      <div class="inline-flex items-center gap-1.5">
+        <span id="host-badge" class="px-2 py-1 rounded border border-[var(--card-border)] bg-[var(--card)] text-[var(--muted-foreground)] font-mono"></span>
+        <button type="button" id="lang-btn" class="px-2 py-1 rounded border border-[var(--card-border)] bg-[var(--card)] text-[var(--foreground)] font-mono font-medium cursor-pointer"></button>
+      </div>
     </div>
 
     <div id="ctx-panel" class="grid grid-cols-12 gap-2.5"></div>
@@ -1003,26 +1021,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
     <div id="table-panel" class="hidden space-y-1.5">
       <div class="flex items-center justify-between text-xs">
-        <span class="text-[var(--muted-foreground)]">口径：<code class="font-mono">输入(未命中+写缓) + 缓存 + 输出 = Token总量</code>（悬停单元格可看精确整数）</span>
-        <button type="button" id="toggle-all-rows" class="px-2 py-0.5 rounded border border-[var(--card-border)] bg-[var(--card)] text-[var(--foreground)]">显示全部</button>
+        <span id="table-note" class="text-[var(--muted-foreground)]"></span>
+        <button type="button" id="toggle-all-rows" class="px-2 py-0.5 rounded border border-[var(--card-border)] bg-[var(--card)] text-[var(--foreground)]"></button>
       </div>
       <div class="max-h-[190px] overflow-auto rounded border border-[var(--card-border)]">
         <table class="w-full text-xs font-mono tabular-nums border-collapse whitespace-nowrap">
-          <thead class="sticky top-0 z-10 bg-[var(--card)] border-b border-[var(--card-border)] text-[var(--muted-foreground)]">
-            <tr>
-              <th class="text-left py-1.5 px-1.5 font-medium">日期</th>
-              <th class="text-right py-1.5 px-1.5 font-medium">能效</th>
-              <th class="text-right py-1.5 px-1.5 font-medium">步数</th>
-              <th class="text-right py-1.5 px-1.5 font-medium" title="未命中新输入 + 写缓存 Token">输入</th>
-              <th class="text-right py-1.5 px-1.5 font-medium" title="缓存命中读取 Token">缓存</th>
-              <th class="text-right py-1.5 px-1.5 font-medium" title="输出与思考 Token">输出</th>
-              <th class="text-right py-1.5 px-1.5 font-medium" title="输入 + 缓存 + 输出">Token总量</th>
-              <th class="text-right py-1.5 px-1.5 font-medium" title=">5m断档 / 切模重绕">破损</th>
-              <th class="text-right py-1.5 px-1.5 font-medium" title="≥160K 上下文步数占比">≥160K</th>
-              <th class="text-right py-1.5 px-1.5 font-medium">单步</th>
-              <th class="text-right py-1.5 px-1.5 font-medium">等效</th>
-            </tr>
-          </thead>
+          <thead id="table-head" class="sticky top-0 z-10 bg-[var(--card)] border-b border-[var(--card-border)] text-[var(--muted-foreground)]"></thead>
           <tbody id="table-body" class="divide-y divide-[var(--card-border)]"></tbody>
           <tfoot id="table-foot" class="sticky bottom-0 z-10 bg-[var(--card)] border-t border-[var(--card-border)] font-semibold"></tfoot>
         </table>
@@ -1036,25 +1040,15 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       if (!probe) {
         document.getElementById('standalone-fallback').textContent += `
           :root {
-            --background: #0f1117; --card: #181b24; --card-border: #2a2f3d; --border: #2a2f3d;
+            --background: #0b0e14; --card: #131722; --card-border: #252b3b; --border: #252b3b;
             --foreground: #e6e9f0; --muted-foreground: #8f96a8; --code-foreground: #93c5fd;
             --primary: #3b82f6; --primary-foreground: #ffffff;
-            --secondary: #262b38; --secondary-foreground: #e6e9f0;
+            --secondary: #232836; --secondary-foreground: #e6e9f0;
             --success: #22c55e; --warning: #f59e0b; --error: #ef4444;
             --chart-1: #3b82f6; --chart-2: #14b8a6; --chart-3: #8b5cf6; --chart-4: #ec4899;
           }
-          @media (prefers-color-scheme: light) {
-            :root {
-              --background: #f8fafc; --card: #ffffff; --card-border: #e2e8f0; --border: #cbd5e1;
-              --foreground: #0f172a; --muted-foreground: #64748b; --code-foreground: #2563eb;
-              --primary: #2563eb; --primary-foreground: #ffffff;
-              --secondary: #f1f5f9; --secondary-foreground: #0f172a;
-              --success: #16a34a; --warning: #d97706; --error: #dc2626;
-              --chart-1: #2563eb; --chart-2: #0d9488; --chart-3: #7c3aed; --chart-4: #db2777;
-            }
-          }
-          body { background: var(--background) !important; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-          #root-wrap { max-width: 960px; margin: 20px auto; padding: 16px 20px; background: var(--card); border: 1px solid var(--card-border); border-radius: 10px; }
+          body { background: var(--background) !important; font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; }
+          #root-wrap { max-width: 940px; margin: 16px auto; padding: 14px 18px; background: var(--card); border: 1px solid var(--card-border); border-radius: 10px; box-shadow: 0 12px 32px rgba(0,0,0,0.35); }
         `;
       }
     })();
@@ -1067,23 +1061,49 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       inp: a[9], cr: a[10], out: a[11], tot: a[12]
     }));
 
-    let state = { mode: "ctx", pinnedIdx: null, hoverIdx: -1, showAllTable: false };
+    const initLang = DATA.lang === "en" || DATA.lang === "zh"
+      ? DATA.lang
+      : ((navigator.language || "").toLowerCase().startsWith("zh") ? "zh" : "en");
+    let state = { mode: "ctx", lang: initLang, pinnedIdx: null, hoverIdx: -1, showAllTable: false };
+
+    const CAT_EN = {
+      file_read: "File & Code Reads",
+      shell_log: "Shell & Build Logs",
+      sys_base: "System · Rules · Skills Base",
+      code_diff: "Code Edits & Patches",
+      mcp_agent: "MCP · Subagents · Web",
+      chat_media: "Chat & Multimodal Media",
+      search_grep: "Grep & Index Search"
+    };
+    const TAB_LBL = {
+      en: { ctx: "Context Load", audit: "Cache & Leaks", eff: "Efficiency", cost: "Daily Cost", unit: "Unit Cost", table: "Ledger" },
+      zh: { ctx: "窗口数据", audit: "计费漏损", eff: "能效分", cost: "每日费用", unit: "单步均费", table: "明细表" }
+    };
+
     const fmtTok = (n) => {
+      if (state.lang === "en") {
+        if (n >= 1e9) return (n / 1e9).toFixed(2) + "B";
+        if (n >= 1e6) return (n / 1e6).toFixed(n >= 1e8 ? 0 : 1) + "M";
+        if (n >= 1e3) return (n / 1e3).toFixed(1) + "K";
+        return n.toLocaleString();
+      }
       if (n >= 1e8) return (n / 1e8).toFixed(2) + "亿";
       if (n >= 1e4) return (n / 1e4).toFixed(n >= 1e6 ? 0 : 1) + "万";
       return n.toLocaleString();
     };
+    const catName = (ckey, zhLbl) => state.lang === "en" ? (CAT_EN[ckey] || ckey) : zhLbl;
     const scoreColor = (s) => s >= 75 ? "var(--success)" : (s >= 58 ? "var(--warning)" : "var(--error)");
 
     function renderKPIs() {
-      const k = S.kpi, b = S.bench, c = S.ctx;
-      const benchTxt = b ? `标杆${b.d}: ${b.eff}分` : `均值 ${k.avgEff}分`;
-      const statusLbl = k.latestEff >= 75 ? "健康" : (k.latestEff >= 58 ? "亚健康" : "低效告警");
-      document.getElementById("host-badge").textContent = `${DATA.meta.name} · ${k.days}活跃日`;
+      const k = S.kpi, b = S.bench, c = S.ctx, en = state.lang === "en";
+      const benchTxt = b ? (en ? `Best ${b.d}: ${b.eff}` : `标杆${b.d}: ${b.eff}分`) : (en ? `Avg ${k.avgEff}` : `均值 ${k.avgEff}分`);
+      const statusLbl = k.latestEff >= 75 ? (en ? "Healthy" : "健康") : (k.latestEff >= 58 ? (en ? "Watch" : "亚健康") : (en ? "Alert" : "低效告警"));
+      document.getElementById("host-badge").textContent = en ? `${DATA.meta.name} · ${k.days} Active Days` : `${DATA.meta.name} · ${k.days}活跃日`;
+      document.getElementById("lang-btn").textContent = en ? "中文" : "EN";
       document.getElementById("kpi-strip").innerHTML = `
         <div class="pr-2 border-r border-[var(--card-border)]">
           <div class="text-xs text-[var(--muted-foreground)] flex items-center justify-between">
-            <span>最新能效 (${k.latestDate.slice(5)})</span>
+            <span>${en ? `Efficiency (${k.latestDate.slice(5)})` : `最新能效 (${k.latestDate.slice(5)})`}</span>
             <span class="px-1.5 py-0.5 rounded bg-[var(--card)] font-medium" style="color:${scoreColor(k.latestEff)}">${statusLbl}</span>
           </div>
           <div class="mt-0.5 flex items-baseline gap-1.5">
@@ -1093,56 +1113,112 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         </div>
         <div class="px-1 border-r border-[var(--card-border)]">
           <div class="text-xs text-[var(--muted-foreground)] flex items-center justify-between">
-            <span>Token 总吞吐</span>
-            <span class="font-mono tabular-nums">缓存 ${k.cacheRate}%</span>
+            <span>${en ? "Total Throughput" : "Token 总吞吐"}</span>
+            <span class="font-mono tabular-nums">${en ? `Cache ${k.cacheRate}%` : `缓存 ${k.cacheRate}%`}</span>
           </div>
           <div class="mt-0.5 flex items-baseline gap-1.5">
             <span class="text-base font-semibold font-mono tabular-nums">${fmtTok(k.tokens)}</span>
-            <span class="text-xs text-[var(--muted-foreground)] font-mono tabular-nums">出 ${fmtTok(k.outTok)}</span>
+            <span class="text-xs text-[var(--muted-foreground)] font-mono tabular-nums">${en ? `Out ${fmtTok(k.outTok)}` : `出 ${fmtTok(k.outTok)}`}</span>
           </div>
         </div>
         <div class="px-1 border-r border-[var(--card-border)]">
           <div class="text-xs text-[var(--muted-foreground)] flex items-center justify-between">
-            <span>未命中费比 / 深水率</span>
-            <span class="text-[var(--warning)] font-mono">目标 &lt;30%/≤15%</span>
+            <span>${en ? "Uncached / Deep ≥160K" : "未命中费比 / 深水率"}</span>
+            <span class="text-[var(--warning)] font-mono">${en ? "Goal &lt;30%/≤15%" : "目标 &lt;30%/≤15%"}</span>
           </div>
           <div class="mt-0.5 flex items-baseline gap-1.5">
             <span class="text-base font-semibold font-mono tabular-nums">${k.unShare}%</span>
-            <span class="text-xs text-[var(--muted-foreground)] font-mono tabular-nums">深水 ${k.deepPct}%</span>
+            <span class="text-xs text-[var(--muted-foreground)] font-mono tabular-nums">${en ? `Deep ${k.deepPct}%` : `深水 ${k.deepPct}%`}</span>
           </div>
         </div>
         <div class="pl-1">
           <div class="text-xs text-[var(--muted-foreground)] flex items-center justify-between">
-            <span>区间等效与可省</span>
-            <span class="font-mono tabular-nums">${k.steps.toLocaleString()}步</span>
+            <span>${en ? "API Equiv & Savings" : "区间等效与可省"}</span>
+            <span class="font-mono tabular-nums">${en ? `${k.steps.toLocaleString()} steps` : `${k.steps.toLocaleString()}步`}</span>
           </div>
           <div class="mt-0.5 flex items-baseline gap-1.5">
             <span class="text-base font-semibold font-mono tabular-nums">$${k.cost.toFixed(0)}</span>
-            <span class="text-xs text-[var(--success)] font-mono tabular-nums font-medium">可省~${k.savePct}%</span>
+            <span class="text-xs text-[var(--success)] font-mono tabular-nums font-medium">${en ? `Save ~${k.savePct}%` : `可省~${k.savePct}%`}</span>
           </div>
         </div>
       `;
 
       const dailyAvg = (k.cost / Math.max(1, k.days)).toFixed(1);
-      const top3 = (c.items || []).slice(0, 3).map(x => `${x[1]} <span class="font-mono text-[var(--foreground)]">${x[4]}%</span>`).join(" · ");
-      let bottleneck = `计费能效均值 ${k.avgEff}分`;
-      if (k.unShare >= 35 && k.unShare >= k.deepPct) {
-        bottleneck = `计费侧受<strong>未命中与缓存破损</strong>拖累（占费 ${k.unShare}%，${k.bustSteps} 次断档/切模损耗 $${k.bustCost}）`;
-      } else if (k.deepPct >= 25) {
-        bottleneck = `计费侧受<strong>≥160K 深水拖尾</strong>拖累（${k.deepPct}% 步耗 $${k.deepCost}）`;
+      const top3 = (c.items || []).slice(0, 3).map(x => `${catName(x[0], x[1])} <span class="font-mono text-[var(--foreground)]">${x[4]}%</span>`).join(" · ");
+      if (en) {
+        let bEn = `weighted efficiency avg ${k.avgEff}/100`;
+        if (k.unShare >= 35 && k.unShare >= k.deepPct) {
+          bEn = `primary billing leak is <strong>uncached input &amp; cache busts</strong> (${k.unShare}% of cost, ${k.bustSteps} breaks = $${k.bustCost})`;
+        } else if (k.deepPct >= 25) {
+          bEn = `primary billing leak is <strong>≥160K deep-context drag</strong> (${k.deepPct}% of steps = $${k.deepCost})`;
+        }
+        document.getElementById("summary-banner").innerHTML = `
+          <div>
+            <span class="font-semibold text-[var(--foreground)]">📊 Executive Summary (${k.startDate.slice(5)}~${k.latestDate.slice(5)}):</span>
+            <span class="text-[var(--muted-foreground)]"><strong class="text-[var(--foreground)] font-mono">${k.steps.toLocaleString()}</strong> steps, <strong class="text-[var(--foreground)] font-mono">${fmtTok(k.tokens)}</strong> total (In <span class="font-mono text-[var(--foreground)]">${fmtTok(k.inTok)}</span> · Cache <span class="font-mono text-[var(--foreground)]">${fmtTok(k.crTok)}</span> · Out <span class="font-mono text-[var(--foreground)]">${fmtTok(k.outTok)}</span>), API-equiv <strong class="text-[var(--foreground)] font-mono">$${k.cost.toFixed(2)}</strong> ($${dailyAvg}/day · $${k.unitCost.toFixed(4)}/step).</span>
+          </div>
+          <div class="text-[var(--muted-foreground)]">
+            <span class="font-semibold text-[var(--foreground)]">🧬 Context Profile &amp; Audit:</span> Top window loads: ${top3}; Turn-1 base <strong class="text-[var(--foreground)] font-mono">${c.sysInitAvgK}K</strong> (resident across <strong class="text-[var(--foreground)] font-mono">${c.sysResPct}%</strong> of all ctx); ${bEn} — est. savings <strong class="text-[var(--success)] font-mono">~${k.savePct}% ($${k.saveUsd})</strong>.
+          </div>
+        `;
+      } else {
+        let bottleneck = `计费能效均值 ${k.avgEff}分`;
+        if (k.unShare >= 35 && k.unShare >= k.deepPct) {
+          bottleneck = `计费侧受<strong>未命中与缓存破损</strong>拖累（占费 ${k.unShare}%，${k.bustSteps} 次断档/切模损耗 $${k.bustCost}）`;
+        } else if (k.deepPct >= 25) {
+          bottleneck = `计费侧受<strong>≥160K 深水拖尾</strong>拖累（${k.deepPct}% 步耗 $${k.deepCost}）`;
+        }
+        document.getElementById("summary-banner").innerHTML = `
+          <div>
+            <span class="font-semibold text-[var(--foreground)]">📊 区间总结（${k.startDate.slice(5)}~${k.latestDate.slice(5)}）：</span>
+            <span class="text-[var(--muted-foreground)]">共 <strong class="text-[var(--foreground)] font-mono">${k.steps.toLocaleString()}</strong> 步，总量 <strong class="text-[var(--foreground)] font-mono">${fmtTok(k.tokens)}</strong>（输入 <span class="font-mono text-[var(--foreground)]">${fmtTok(k.inTok)}</span> · 缓存 <span class="font-mono text-[var(--foreground)]">${fmtTok(k.crTok)}</span> · 输出 <span class="font-mono text-[var(--foreground)]">${fmtTok(k.outTok)}</span>），等效 <strong class="text-[var(--foreground)] font-mono">$${k.cost.toFixed(2)}</strong>（日均 $${dailyAvg} · 单步 $${k.unitCost.toFixed(4)}）。</span>
+          </div>
+          <div class="text-[var(--muted-foreground)]">
+            <span class="font-semibold text-[var(--foreground)]">🧬 窗口构成与诊断：</span>新增入窗前三为 ${top3}，首轮底座均 <strong class="text-[var(--foreground)] font-mono">${c.sysInitAvgK}K</strong>（复利驻留占全窗 <strong class="text-[var(--foreground)] font-mono">${c.sysResPct}%</strong>）；${bottleneck}，预计可省 <strong class="text-[var(--success)] font-mono">~${k.savePct}% ($${k.saveUsd})</strong>。
+          </div>
+        `;
       }
-      document.getElementById("summary-banner").innerHTML = `
-        <div>
-          <span class="font-semibold text-[var(--foreground)]">📊 区间总结（${k.startDate.slice(5)}~${k.latestDate.slice(5)}）：</span>
-          <span class="text-[var(--muted-foreground)]">共 <strong class="text-[var(--foreground)] font-mono">${k.steps.toLocaleString()}</strong> 步，总量 <strong class="text-[var(--foreground)] font-mono">${fmtTok(k.tokens)}</strong>（输入 <span class="font-mono text-[var(--foreground)]">${fmtTok(k.inTok)}</span> · 缓存 <span class="font-mono text-[var(--foreground)]">${fmtTok(k.crTok)}</span> · 输出 <span class="font-mono text-[var(--foreground)]">${fmtTok(k.outTok)}</span>），等效 <strong class="text-[var(--foreground)] font-mono">$${k.cost.toFixed(2)}</strong>（日均 $${dailyAvg} · 单步 $${k.unitCost.toFixed(4)}）。</span>
-        </div>
-        <div class="text-[var(--muted-foreground)]">
-          <span class="font-semibold text-[var(--foreground)]">🧬 窗口构成与诊断：</span>新增入窗前三为 ${top3}，首轮底座均 <strong class="text-[var(--foreground)] font-mono">${c.sysInitAvgK}K</strong>（复利驻留占全窗 <strong class="text-[var(--foreground)] font-mono">${c.sysResPct}%</strong>）；${bottleneck}，预计可省 <strong class="text-[var(--success)] font-mono">~${k.savePct}% ($${k.saveUsd})</strong>。
-        </div>
-      `;
     }
 
     function buildCtxTips(host, c) {
+      const en = state.lang === "en";
+      if (en) {
+        const readTool = host === "claude"
+          ? "<code>Grep</code> + sliced <code>Read(offset/limit ≤120)</code>"
+          : (host === "codex" ? "<code>rg -n</code> + sliced <code>sed -n 'L1,L2p'</code>" : "<code>grep</code> + sliced <code>read_file(StartLine/EndLine)</code>");
+        const sysTarget = host === "claude"
+          ? "<code>CLAUDE.md</code> &amp; always-on MCP schemas"
+          : (host === "codex" ? "<code>AGENTS.md</code> &amp; resident MCP servers" : "<code>GEMINI.md</code> &amp; eager MCP plugins");
+        const subTool = host === "claude"
+          ? "minimal <code>Edit</code> + <code>Task</code> subagents"
+          : (host === "codex" ? "minimal <code>apply_patch</code> + <code>spawn_agent</code>" : "minimal <code>edit_file</code> + <code>research/browser</code> subagents");
+
+        const coreEn = [
+          {
+            w: c.readShare,
+            title: `Slice File Reads (${c.readShare}% of load · ${c.readSpikes} spikes >8K)`,
+            body: `Reads average <code>${c.readAvgK}K/call</code>; locate lines via ${readTool} first (Grep averages only <code>${c.grepAvgK}K</code>) instead of full-file dumps.`
+          },
+          {
+            w: c.shellShare,
+            title: `Cap Shell & Build Logs (${c.shellShare}% · ${c.shellSpikes} spikes >8K)`,
+            body: `Run tests/builds with <code>--quiet</code> / <code>--tb=short</code> / <code>| tail -n 60</code>; validate large artifacts via <code>diff/wc</code> instead of <code>cat</code>.`
+          },
+          {
+            w: Math.max(c.sysShare, c.sysResPct * 0.85),
+            title: `Trim Resident Base (Turn-1 ${c.sysInitAvgK}K · ${c.sysResPct}% of all ctx)`,
+            body: `Turn-1 base overhead compounds on every step; prune idle ${sysTarget} and move long guides into on-demand <code>SKILL.md</code> files.`
+          }
+        ].sort((a, b) => b.w - a.w);
+        coreEn.push({
+          w: 0,
+          title: `Isolate Patches, MCP & Media (${c.diffSpikes + c.mcpSpikes} spikes >8K)`,
+          body: `Use ${subTool} rather than full-file rewrites; isolate DOM snapshots, screenshots, and ≥5-file searches inside subagents.`
+        });
+        const colors = ["var(--error)", "var(--warning)", "var(--chart-3)", "var(--foreground)"];
+        return coreEn.map((item, i) => [`P${i} · ${item.title}`, colors[i], item.body]);
+      }
+
       const readTool = host === "claude"
         ? "<code>Grep</code> 定行号 + <code>Read(offset/limit)</code> 切片 ≤120行"
         : (host === "codex" ? "<code>rg -n</code> 定行号 + <code>sed -n 'L1,L2p'</code> 切片" : "<code>grep</code> 定行号 + <code>read_file(StartLine/EndLine)</code> 切片 ≤120行");
@@ -1182,23 +1258,27 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     }
 
     function renderCtx() {
-      const c = S.ctx;
+      const c = S.ctx, en = state.lang === "en";
       const items = c.items || [];
       const maxShare = Math.max(25, items.length ? items[0][4] : 40);
       const barsHtml = items.map(it => {
         const [ckey, label, color, tok, share, calls, avgK, spikes] = it;
-        const unitTxt = ckey === "sys_base" ? `${avgK}K/会话` : `${avgK}K/次`;
+        const dispLbl = catName(ckey, label);
+        const unitTxt = ckey === "sys_base" ? (en ? `${avgK}K/sess` : `${avgK}K/会话`) : (en ? `${avgK}K/call` : `${avgK}K/次`);
         let badge = "";
         if (spikes > 0) {
           badge = `<span class="px-1 rounded bg-[var(--background)] text-[var(--error)]">&gt;8K×${spikes}</span>`;
         } else if (ckey === "search_grep" && calls > 0) {
-          badge = `<span class="px-1 rounded bg-[var(--background)] text-[var(--success)]">0爆窗</span>`;
+          badge = `<span class="px-1 rounded bg-[var(--background)] text-[var(--success)]">${en ? "0 spikes" : "0爆窗"}</span>`;
         }
         const wPct = Math.max(3, Math.min(100, Math.round((share / maxShare) * 100)));
+        const tip = en
+          ? `Added ${fmtTok(tok)} (${tok.toLocaleString()} tok) · ${calls.toLocaleString()} calls · ${spikes} spikes >8K`
+          : `累计新增入窗 ${fmtTok(tok)} (${tok.toLocaleString()} tok) · 调用 ${calls.toLocaleString()} 次 · 单步>8K激增 ${spikes} 次`;
         return `
-          <div title="累计新增入窗 ${fmtTok(tok)} (${tok.toLocaleString()} tok) · 调用 ${calls.toLocaleString()} 次 · 单步>8K激增 ${spikes} 次">
+          <div title="${tip}">
             <div class="flex items-center justify-between gap-1 mb-0.5">
-              <span class="truncate font-sans text-[var(--foreground)]">${label}</span>
+              <span class="truncate font-sans text-[var(--foreground)]">${dispLbl}</span>
               <span class="flex items-center gap-1 shrink-0 text-[var(--muted-foreground)]">
                 <strong class="text-[var(--foreground)]">${share}%</strong>
                 <span>(${unitTxt})</span>
@@ -1222,8 +1302,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       document.getElementById("ctx-panel").innerHTML = `
         <div class="col-span-5 rounded border border-[var(--card-border)] bg-[var(--card)] p-2.5 space-y-1.5">
           <div class="flex items-center justify-between text-xs pb-1 border-b border-[var(--card-border)]">
-            <span class="font-semibold">窗口加载数据类型占比</span>
-            <span class="text-[var(--muted-foreground)] font-mono" title="首轮固定加载底座在后续每一步重复驻留占全部上下文吞吐的比例">常驻底座占窗 ${c.sysResPct}%</span>
+            <span class="font-semibold">${en ? "Context Window Payload Share" : "窗口加载数据类型占比"}</span>
+            <span class="text-[var(--muted-foreground)] font-mono">${en ? `Resident ${c.sysResPct}%` : `常驻底座占窗 ${c.sysResPct}%`}</span>
           </div>
           <div class="space-y-1 text-xs font-mono tabular-nums">
             ${barsHtml}
@@ -1231,8 +1311,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         </div>
         <div class="col-span-7 rounded border border-[var(--card-border)] bg-[var(--card)] p-2.5 space-y-1 text-xs">
           <div class="flex items-center justify-between pb-1 border-b border-[var(--card-border)]">
-            <span class="font-semibold">上下文窗口靶向瘦身建议</span>
-            <span class="text-[var(--success)] font-mono">Grep ${c.grepAvgK}K vs 读文件 ${c.readAvgK}K</span>
+            <span class="font-semibold">${en ? "Targeted Context Slimming Prescriptions" : "上下文窗口靶向瘦身建议"}</span>
+            <span class="text-[var(--success)] font-mono">${en ? `Grep ${c.grepAvgK}K vs Read ${c.readAvgK}K` : `Grep ${c.grepAvgK}K vs 读文件 ${c.readAvgK}K`}</span>
           </div>
           ${ctxTips}
         </div>
@@ -1240,11 +1320,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     }
 
     function renderAudit() {
-      const k = S.kpi;
+      const k = S.kpi, en = state.lang === "en";
       const bustPct = Math.min(100, Math.round((k.bustCost / Math.max(1, k.cost)) * 100));
       const deepCostPct = Math.min(100, Math.round((k.deepCost / Math.max(1, k.cost)) * 100));
       const outCostPct = Math.min(100, Math.round((k.outCost / Math.max(1, k.cost)) * 100));
-      const tipsHtml = DATA.meta.tips.map((t, idx) => `
+      const tipSrc = en && DATA.meta.tips_en ? DATA.meta.tips_en : DATA.meta.tips;
+      const tipsHtml = tipSrc.map((t, idx) => `
         <div class="flex items-start justify-between gap-2 ${idx < 2 ? 'pb-1.5 border-b border-[var(--card-border)]' : ''}">
           <div>
             <span class="font-semibold" style="color:${t[1]}">${t[0]}</span>
@@ -1256,26 +1337,26 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       document.getElementById("audit-panel").innerHTML = `
         <div class="col-span-5 rounded border border-[var(--card-border)] bg-[var(--card)] p-2.5 space-y-2">
           <div class="flex items-center justify-between text-xs">
-            <span class="font-semibold">本端成本漏损归因</span>
-            <span class="text-[var(--muted-foreground)] font-mono">入 ${fmtTok(k.inTok)} · 缓 ${fmtTok(k.crTok)}</span>
+            <span class="font-semibold">${en ? "Billing Leak Attribution" : "本端成本漏损归因"}</span>
+            <span class="text-[var(--muted-foreground)] font-mono">${en ? `In ${fmtTok(k.inTok)} · Cache ${fmtTok(k.crTok)}` : `入 ${fmtTok(k.inTok)} · 缓 ${fmtTok(k.crTok)}`}</span>
           </div>
           <div class="space-y-1.5 pt-0.5 text-xs font-mono tabular-nums">
             <div>
               <div class="flex justify-between mb-0.5">
-                <span>1. 缓存破损重算 (${k.bustSteps}步)</span>
+                <span>${en ? `1. Cache Bust Rebuilds (${k.bustSteps})` : `1. 缓存破损重算 (${k.bustSteps}步)`}</span>
                 <span class="text-[var(--error)] font-semibold">$${k.bustCost} (${bustPct}%)</span>
               </div>
               <div class="w-full h-2 rounded bg-[var(--background)] overflow-hidden flex">
                 <div style="width:${Math.max(8, bustPct)}%;background:var(--error)"></div>
               </div>
               <div class="flex justify-between text-[var(--muted-foreground)] mt-0.5 font-sans">
-                <span>&gt;5m断档 $${k.ttlCost}</span>
-                <span>切模/重绕 $${k.swCost}</span>
+                <span>${en ? `&gt;5m TTL $${k.ttlCost}` : `&gt;5m断档 $${k.ttlCost}`}</span>
+                <span>${en ? `Model/Rewind $${k.swCost}` : `切模/重绕 $${k.swCost}`}</span>
               </div>
             </div>
             <div>
               <div class="flex justify-between mb-0.5">
-                <span>2. ≥160K 深水拖尾 (${k.deepPct}%步)</span>
+                <span>${en ? `2. ≥160K Deep Drag (${k.deepPct}%)` : `2. ≥160K 深水拖尾 (${k.deepPct}%步)`}</span>
                 <span class="text-[var(--warning)] font-semibold">$${k.deepCost} (${deepCostPct}%)</span>
               </div>
               <div class="w-full h-2 rounded bg-[var(--background)] overflow-hidden">
@@ -1284,15 +1365,15 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             </div>
             <div>
               <div class="flex justify-between mb-0.5">
-                <span>3. 输出思考与模型分级</span>
+                <span>${en ? "3. Output & Tier Mix" : "3. 输出思考与模型分级"}</span>
                 <span>$${k.outCost} (${outCostPct}%)</span>
               </div>
               <div class="w-full h-2 rounded bg-[var(--background)] overflow-hidden">
                 <div style="width:${Math.max(8, outCostPct)}%;background:var(--chart-1)" class="h-full"></div>
               </div>
               <div class="flex justify-between text-[var(--muted-foreground)] mt-0.5 font-sans">
-                <span>轻量/Medium 占比 ${k.l3Pct}%</span>
-                <span>目标 ≥35%</span>
+                <span>${en ? `Lightweight tier ${k.l3Pct}%` : `轻量/Medium 占比 ${k.l3Pct}%`}</span>
+                <span>${en ? "Goal ≥35%" : "目标 ≥35%"}</span>
               </div>
             </div>
           </div>
@@ -1300,8 +1381,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
         <div class="col-span-7 rounded border border-[var(--card-border)] bg-[var(--card)] p-2.5 space-y-1.5 text-xs">
           <div class="flex items-center justify-between pb-1 border-b border-[var(--card-border)]">
-            <span class="font-semibold">${DATA.meta.name} 持续优化处方</span>
-            <span class="text-[var(--success)] font-mono font-semibold">预计可省 ~${k.savePct}% ($${k.saveUsd})</span>
+            <span class="font-semibold">${en ? `${DATA.meta.name} Caching Playbook` : `${DATA.meta.name} 持续优化处方`}</span>
+            <span class="text-[var(--success)] font-mono font-semibold">${en ? `Est. Save ~${k.savePct}% ($${k.saveUsd})` : `预计可省 ~${k.savePct}% ($${k.saveUsd})`}</span>
           </div>
           ${tipsHtml}
         </div>
@@ -1310,27 +1391,27 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
     function renderInspector() {
       if (state.mode === "audit" || state.mode === "ctx") return;
-      const rows = S.rows;
+      const rows = S.rows, en = state.lang === "en";
       if (!rows.length) {
-        document.getElementById("inspector").innerHTML = `<span>当前端暂无记录</span>`;
+        document.getElementById("inspector").innerHTML = `<span>${en ? "No local records found" : "当前端暂无记录"}</span>`;
         return;
       }
       const idx = state.pinnedIdx !== null && rows[state.pinnedIdx] ? state.pinnedIdx : (rows[state.hoverIdx] ? state.hoverIdx : rows.length - 1);
       const r = rows[idx];
       const pinTag = state.pinnedIdx !== null
-        ? `<button type="button" id="unpin-btn" class="px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)]">已锁定 · 解锁</button>`
-        : `<span class="text-[var(--muted-foreground)]">悬停检视 · 点击锁定</span>`;
+        ? `<button type="button" id="unpin-btn" class="px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)]">${en ? "Pinned · Unlock" : "已锁定 · 解锁"}</button>`
+        : `<span class="text-[var(--muted-foreground)]">${en ? "Hover to inspect · Click to pin" : "悬停检视 · 点击锁定"}</span>`;
 
       document.getElementById("inspector").innerHTML = `
         <div class="flex flex-wrap items-center gap-2">
           <span class="font-semibold">${r.full}</span>
-          <span class="px-1.5 py-0.5 rounded border border-[var(--card-border)]" style="color:${scoreColor(r.eff)}">能效 ${r.eff}分</span>
+          <span class="px-1.5 py-0.5 rounded border border-[var(--card-border)]" style="color:${scoreColor(r.eff)}">${en ? `Score ${r.eff}` : `能效 ${r.eff}分`}</span>
           <span class="text-[var(--muted-foreground)]">${r.top}</span>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <span>总量 <strong>${fmtTok(r.tot)}</strong> <span class="text-[var(--muted-foreground)]">(入${fmtTok(r.inp)}/缓${fmtTok(r.cr)}/出${fmtTok(r.out)})</span></span>
-          <span>破损 <strong style="color:${(r.ttl+r.sw) >= 35 ? 'var(--error)' : 'inherit'}">${r.ttl + r.sw}</strong></span>
-          <span>费用 <strong>$${r.cost.toFixed(2)}</strong></span>
+          <span>${en ? "Total" : "总量"} <strong>${fmtTok(r.tot)}</strong> <span class="text-[var(--muted-foreground)]">(${fmtTok(r.inp)}/${fmtTok(r.cr)}/${fmtTok(r.out)})</span></span>
+          <span>${en ? "Busts" : "破损"} <strong style="color:${(r.ttl+r.sw) >= 35 ? 'var(--error)' : 'inherit'}">${r.ttl + r.sw}</strong></span>
+          <span>${en ? "Cost" : "费用"} <strong>$${r.cost.toFixed(2)}</strong></span>
           ${pinTag}
         </div>
       `;
@@ -1347,20 +1428,21 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       const n = rows.length, slotW = plotW / n;
       const barW = Math.min(24, Math.max(8, slotW * 0.66));
 
-      let maxY = 100, yFmt = v => Math.round(v) + "分", alertY = 75, alertLbl = "健康线 75分", alertCol = "var(--success)";
+      const en = state.lang === "en";
+      let maxY = 100, yFmt = v => en ? String(Math.round(v)) : Math.round(v) + "分", alertY = 75, alertLbl = en ? "Healthy 75" : "健康线 75分", alertCol = "var(--success)";
       if (state.mode === "cost") {
         const peak = Math.max(40, ...rows.map(r => r.cost));
         maxY = Math.ceil(peak / 40) * 40;
         yFmt = v => "$" + Math.round(v);
         alertY = Math.round(maxY * 0.5);
-        alertLbl = "高负载 $" + alertY;
+        alertLbl = (en ? "High $" : "高负载 $") + alertY;
         alertCol = "var(--warning)";
       } else if (state.mode === "unit") {
         const peakU = Math.max(0.12, ...rows.map(r => r.unit));
         maxY = Math.min(0.60, Math.ceil(peakU * 20) / 20);
         yFmt = v => "$" + v.toFixed(2);
         alertY = 0.08;
-        alertLbl = "异动线 $0.08";
+        alertLbl = en ? "Spike $0.08" : "异动线 $0.08";
         alertCol = "var(--error)";
       }
 
@@ -1408,24 +1490,58 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         el.onclick = () => { state.pinnedIdx = state.pinnedIdx === idx ? null : idx; state.hoverIdx = idx; render(); };
       });
 
-      document.getElementById("legend-bar").innerHTML = `<span>生成时间：${DATA.generated_at} · 悬停检视明细，点击柱体锁定</span><span>口径：API刊例等效估值（订阅配额内现金支出 $0）</span>`;
+      document.getElementById("legend-bar").innerHTML = en
+        ? `<span>Generated: ${DATA.generated_at} · Hover bars to inspect, click to pin</span><span>Basis: Calibrated API-equivalent list rates ($0 in-quota cash)</span>`
+        : `<span>生成时间：${DATA.generated_at} · 悬停检视明细，点击柱体锁定</span><span>口径：API刊例等效估值（订阅配额内现金支出 $0）</span>`;
     }
 
     function renderTable() {
-      const k = S.kpi;
+      const k = S.kpi, en = state.lang === "en";
       const rows = [...S.rows].reverse();
       const filtered = state.showAllTable ? rows : rows.slice(0, 10);
-      document.getElementById("toggle-all-rows").textContent = state.showAllTable ? "仅看近 10 日" : `显示全部 (${rows.length}日)`;
+      document.getElementById("table-note").innerHTML = en
+        ? `Basis: <code class="font-mono">Input(Uncached+Write) + Cache + Output = Total</code> (hover cells for exact integers)`
+        : `口径：<code class="font-mono">输入(未命中+写缓) + 缓存 + 输出 = Token总量</code>（悬停单元格可看精确整数）`;
+      document.getElementById("toggle-all-rows").textContent = state.showAllTable
+        ? (en ? "Last 10 Days" : "仅看近 10 日")
+        : (en ? `Show All (${rows.length}d)` : `显示全部 (${rows.length}日)`);
+      document.getElementById("table-head").innerHTML = en ? `
+        <tr>
+          <th class="text-left py-1.5 px-1.5 font-medium">Date</th>
+          <th class="text-right py-1.5 px-1.5 font-medium">Score</th>
+          <th class="text-right py-1.5 px-1.5 font-medium">Steps</th>
+          <th class="text-right py-1.5 px-1.5 font-medium">Input</th>
+          <th class="text-right py-1.5 px-1.5 font-medium">Cache</th>
+          <th class="text-right py-1.5 px-1.5 font-medium">Output</th>
+          <th class="text-right py-1.5 px-1.5 font-medium">Total</th>
+          <th class="text-right py-1.5 px-1.5 font-medium">Busts</th>
+          <th class="text-right py-1.5 px-1.5 font-medium">≥160K</th>
+          <th class="text-right py-1.5 px-1.5 font-medium">$/Step</th>
+          <th class="text-right py-1.5 px-1.5 font-medium">API Equiv</th>
+        </tr>` : `
+        <tr>
+          <th class="text-left py-1.5 px-1.5 font-medium">日期</th>
+          <th class="text-right py-1.5 px-1.5 font-medium">能效</th>
+          <th class="text-right py-1.5 px-1.5 font-medium">步数</th>
+          <th class="text-right py-1.5 px-1.5 font-medium">输入</th>
+          <th class="text-right py-1.5 px-1.5 font-medium">缓存</th>
+          <th class="text-right py-1.5 px-1.5 font-medium">输出</th>
+          <th class="text-right py-1.5 px-1.5 font-medium">Token总量</th>
+          <th class="text-right py-1.5 px-1.5 font-medium">破损</th>
+          <th class="text-right py-1.5 px-1.5 font-medium">≥160K</th>
+          <th class="text-right py-1.5 px-1.5 font-medium">单步</th>
+          <th class="text-right py-1.5 px-1.5 font-medium">等效</th>
+        </tr>`;
       document.getElementById("table-body").innerHTML = filtered.map(r => `
         <tr class="hover:bg-[var(--card)]">
-          <td class="py-1 px-1.5 font-medium" title="${r.full} · 主力模型: ${r.top}">${r.d}</td>
+          <td class="py-1 px-1.5 font-medium" title="${r.full} · ${r.top}">${r.d}</td>
           <td class="py-1 px-1.5 text-right font-semibold" style="color:${scoreColor(r.eff)}">${r.eff}</td>
           <td class="py-1 px-1.5 text-right">${r.s.toLocaleString()}</td>
           <td class="py-1 px-1.5 text-right" title="${r.inp.toLocaleString()} tokens">${fmtTok(r.inp)}</td>
           <td class="py-1 px-1.5 text-right" title="${r.cr.toLocaleString()} tokens">${fmtTok(r.cr)}</td>
           <td class="py-1 px-1.5 text-right" title="${r.out.toLocaleString()} tokens">${fmtTok(r.out)}</td>
           <td class="py-1 px-1.5 text-right font-semibold" title="${r.tot.toLocaleString()} tokens">${fmtTok(r.tot)}</td>
-          <td class="py-1 px-1.5 text-right" title=">5m断档 ${r.ttl} / 切模重绕 ${r.sw}">${r.ttl + r.sw} (${r.ttl}/${r.sw})</td>
+          <td class="py-1 px-1.5 text-right">${r.ttl + r.sw} (${r.ttl}/${r.sw})</td>
           <td class="py-1 px-1.5 text-right">${r.deepPct}%</td>
           <td class="py-1 px-1.5 text-right">$${r.unit.toFixed(4)}</td>
           <td class="py-1 px-1.5 text-right font-semibold">$${r.cost.toFixed(2)}</td>
@@ -1433,8 +1549,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       `).join("");
       document.getElementById("table-foot").innerHTML = `
         <tr>
-          <td class="py-1.5 px-1.5">合计(${k.days}日)</td>
-          <td class="py-1.5 px-1.5 text-right" style="color:${scoreColor(k.avgEff)}">${k.avgEff}均</td>
+          <td class="py-1.5 px-1.5">${en ? `Total(${k.days}d)` : `合计(${k.days}日)`}</td>
+          <td class="py-1.5 px-1.5 text-right" style="color:${scoreColor(k.avgEff)}">${en ? `${k.avgEff} avg` : `${k.avgEff}均`}</td>
           <td class="py-1.5 px-1.5 text-right">${k.steps.toLocaleString()}</td>
           <td class="py-1.5 px-1.5 text-right" title="${k.inTok.toLocaleString()} tokens">${fmtTok(k.inTok)}</td>
           <td class="py-1.5 px-1.5 text-right" title="${k.crTok.toLocaleString()} tokens">${fmtTok(k.crTok)}</td>
@@ -1449,8 +1565,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     }
 
     function render() {
+      const lbls = TAB_LBL[state.lang] || TAB_LBL.en;
       document.querySelectorAll("#mode-tabs button").forEach(b => {
         const on = b.dataset.mode === state.mode;
+        b.textContent = lbls[b.dataset.mode] || b.dataset.mode;
         b.style.background = on ? "var(--primary)" : "transparent";
         b.style.color = on ? "var(--primary-foreground)" : "var(--muted-foreground)";
       });
@@ -1475,6 +1593,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     }
 
     document.querySelectorAll("#mode-tabs button").forEach(b => b.onclick = () => { state.mode = b.dataset.mode; render(); });
+    document.getElementById("lang-btn").onclick = () => { state.lang = state.lang === "en" ? "zh" : "en"; render(); };
     document.getElementById("toggle-all-rows").onclick = () => { state.showAllTable = !state.showAllTable; renderTable(); };
     window.addEventListener("themechange", render);
     render();
@@ -1496,6 +1615,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Per-host Token Usage & Efficiency Monitor (auto-detects Antigravity / Claude Code / Codex)")
     ap.add_argument("--days", type=int, default=30, help="Number of most recent active days to include (0 = all)")
     ap.add_argument("--host", choices=["auto", "agy", "claude", "codex"], default="auto", help="Host to analyze (default: auto-detect from installed skill path/env)")
+    ap.add_argument("--lang", choices=["auto", "en", "zh"], default="auto", help="Dashboard UI language (auto / en / zh)")
     ap.add_argument("--html", type=str, default="", help="Output path for interactive HTML dashboard")
     ap.add_argument("--json", action="store_true", help="Emit JSON summary to stdout")
     ap.add_argument("--open", action="store_true", help="Open generated HTML in default browser (useful in Claude Code / Codex)")
@@ -1529,6 +1649,7 @@ def main() -> int:
     payload = {
         "generated_at": datetime.now(TZ).strftime("%Y-%m-%d %H:%M"),
         "host": host,
+        "lang": args.lang,
         "meta": HOST_META[host],
         "summary": summary,
     }
