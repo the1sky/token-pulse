@@ -333,37 +333,154 @@ def record_step(
 # 1. Antigravity Parser
 # ---------------------------------------------------------------------------
 
-def load_agy_parents() -> Dict[str, str]:
+def _strip_agy_quotes(val: Any) -> str:
+    if val is None:
+        return ""
+    s = str(val).strip()
+    if len(s) >= 2 and s[0] == '"' and s[-1] == '"':
+        try:
+            dec = json.loads(s)
+            if isinstance(dec, str):
+                return dec.strip()
+        except Exception:
+            return s[1:-1].strip()
+    return s
+
+
+_AGY_SLUG_DISPLAY: Dict[str, str] = {
+    "flash": "Gemini Flash",
+    "flash_lite": "Gemini Flash Lite",
+    "gemini-4-carbon-high": "Gemini 4 Carbon (High)",
+    "gemini-4-carbon-medium": "Gemini 4 Carbon (Medium)",
+    "gemini-4-carbon-low": "Gemini 4 Carbon (Low)",
+    "gemini-4-argon-high": "Gemini 4 Argon (High)",
+    "gemini-4-argon-medium": "Gemini 4 Argon (Medium)",
+    "gemini-4-argon-low": "Gemini 4 Argon (Low)",
+    "gemini-4-hydrogen-high": "Gemini 4 Hydrogen (High)",
+    "gemini-4-hydrogen-medium": "Gemini 4 Hydrogen (Medium)",
+    "gemini-4-hydrogen-low": "Gemini 4 Hydrogen (Low)",
+    "gemini-3.8-flash-high": "Gemini 3.8 Flash (High)",
+    "gemini-3.8-flash-medium": "Gemini 3.8 Flash (Medium)",
+    "gemini-3.8-flash-low": "Gemini 3.8 Flash (Low)",
+    "claude-opus-5-5-high": "Claude Opus 5.5 (High)",
+    "claude-opus-5-5-medium": "Claude Opus 5.5 (Medium)",
+    "claude-opus-5-5-low": "Claude Opus 5.5 (Low)",
+    "claude-sonnet-5-5-high": "Claude Sonnet 5.5 (High)",
+    "claude-sonnet-5-5-medium": "Claude Sonnet 5.5 (Medium)",
+    "claude-sonnet-5-5-low": "Claude Sonnet 5.5 (Low)",
+    "gpt-oss-120b-high": "GPT-OSS 120B (High)",
+    "gpt-oss-120b-medium": "GPT-OSS 120B (Medium)",
+    "gpt-oss-120b-low": "GPT-OSS 120B (Low)",
+}
+
+
+def normalize_agy_model(raw: str) -> str:
+    s = _strip_agy_quotes(raw)
+    if not s:
+        return ""
+    low = s.lower()
+    if low == "inherit":
+        return "inherit"
+    if low == "pro":
+        return "Gemini 4 Carbon (Medium)"
+    if low in _AGY_SLUG_DISPLAY:
+        return _AGY_SLUG_DISPLAY[low]
+    # Generic slug pattern like `gemini-4-argon-medium` or `claude-haiku-5-medium`
+    m = re.match(r"^([a-z0-9.-]+)-(high|medium|low)$", low)
+    if m and " " not in s:
+        base, eff = m.group(1), m.group(2).capitalize()
+        parts = [p.upper() if p in ("gpt", "oss") else p.capitalize() for p in base.split("-")]
+        return f"{' '.join(parts)} ({eff})"
+    return s
+
+
+def _extract_agy_members_models(content: str) -> Dict[str, str]:
+    """Extract {member_name_lower: display_model} from swarm status JSON blocks."""
+    out: Dict[str, str] = {}
+    if '"members"' not in content:
+        return out
+    for raw_line in content.splitlines():
+        if '"members"' not in raw_line:
+            continue
+        idx = raw_line.find("{")
+        if idx == -1:
+            continue
+        try:
+            obj = json.loads(raw_line[idx:])
+        except Exception:
+            continue
+        if not isinstance(obj, dict):
+            continue
+        members = obj.get("members")
+        if not isinstance(members, list):
+            continue
+        for m in members:
+            if not isinstance(m, dict):
+                continue
+            mname = str(m.get("name") or "").strip().lower()
+            mmod = str(m.get("model_display_name") or m.get("model") or "").strip()
+            if mname and mmod:
+                out[mname] = normalize_agy_model(mmod)
+    return out
+
+
+def load_agy_hierarchy() -> Tuple[Dict[str, str], Dict[str, str]]:
     parents: Dict[str, str] = {}
+    agents: Dict[str, str] = {}
     for db in glob.glob(os.path.expanduser("~/.gemini/antigravity*/conversation_summaries.db")):
         try:
             conn = sqlite3.connect(db)
-            for cid, pid in conn.execute("SELECT conversation_id, parent_conversation_id FROM conversation_summaries"):
-                if cid and pid:
-                    parents[cid] = pid
+            for cid, pid, ag in conn.execute(
+                "SELECT conversation_id, parent_conversation_id, agent_name FROM conversation_summaries"
+            ):
+                if cid:
+                    if pid:
+                        parents[str(cid)] = str(pid)
+                    if ag:
+                        agents[str(cid)] = str(ag)
             conn.close()
         except Exception:
             pass
+    return parents, agents
+
+
+def load_agy_parents() -> Dict[str, str]:
+    parents, _ = load_agy_hierarchy()
     return parents
 
 
 def parse_agy_file(path: str) -> Dict[str, Any]:
     first_m: Optional[str] = None
     raw_steps: List[Tuple[str, Optional[str], int, int, int, int, List[str], int, int]] = []
+    model_timeline: List[Tuple[str, str]] = []
+    swarm_models: Dict[str, List[Tuple[str, str]]] = {}
+    swarm_status_models: Dict[str, str] = {}
+    subagent_models: Dict[str, str] = {}
+    pending_subagents: List[str] = []
     seen_sidx = set()
     cur_m: Optional[str] = None
     pend_u_chars = 0
     pend_media = 0
+    last_ts = ""
     try:
         with open(path, "r", encoding="utf-8", errors="ignore") as f:
             for line in f:
-                if "USER_INPUT" not in line and "PLANNER_RESPONSE" not in line:
+                has_ui = "USER_INPUT" in line
+                has_pr = "PLANNER_RESPONSE" in line
+                has_gen = (not has_ui and not has_pr and '"GENERIC"' in line and ('"conversationId"' in line or '"members"' in line))
+                if not has_ui and not has_pr and not has_gen:
                     continue
                 try:
                     d = json.loads(line)
                 except Exception:
                     continue
+                if not isinstance(d, dict):
+                    continue
                 t = d.get("type")
+                ts_cur = str(d.get("created_at") or last_ts or "")
+                if ts_cur:
+                    last_ts = ts_cur
+
                 if t == "USER_INPUT":
                     txt = d.get("content") or ""
                     if isinstance(txt, str):
@@ -372,27 +489,93 @@ def parse_agy_file(path: str) -> Dict[str, Any]:
                             cur_m = m.group(1).strip()
                             if first_m is None:
                                 first_m = cur_m
+                            if ts_cur:
+                                model_timeline.append((ts_cur, cur_m))
                         else:
                             pend_u_chars += len(txt)
                     if d.get("media"):
                         pend_media = 1
+
+                elif t == "GENERIC":
+                    cnt = d.get("content")
+                    if isinstance(cnt, str):
+                        if '"members"' in cnt:
+                            for mname, mmod in _extract_agy_members_models(cnt).items():
+                                swarm_status_models.setdefault(mname, mmod)
+                        if '"conversationId"' in cnt and pending_subagents:
+                            for raw_line in cnt.splitlines():
+                                if '"conversationId"' not in raw_line:
+                                    continue
+                                idx = raw_line.find("{")
+                                if idx == -1:
+                                    continue
+                                try:
+                                    obj = json.loads(raw_line[idx:])
+                                except Exception:
+                                    continue
+                                if isinstance(obj, dict) and obj.get("conversationId") and pending_subagents:
+                                    sub_cid = str(obj["conversationId"])
+                                    subagent_models[sub_cid] = pending_subagents.pop(0)
+
                 elif t == "PLANNER_RESPONSE":
+                    tcalls = d.get("tool_calls") or []
+                    step_cats: List[str] = []
+                    for tc in tcalls:
+                        if not isinstance(tc, dict):
+                            continue
+                        tname = str(tc.get("name") or "")
+                        args = tc.get("args") if isinstance(tc.get("args"), dict) else (
+                            tc.get("arguments") if isinstance(tc.get("arguments"), dict) else {}
+                        )
+                        cmd = ""
+                        if args:
+                            cmd = _strip_agy_quotes(args.get("CommandLine") or args.get("command") or "")
+                        if tname:
+                            step_cats.append(classify_tool(tname, cmd))
+
+                        tl = tname.lower()
+                        if tl == "swarm" and args:
+                            act = _strip_agy_quotes(args.get("action")).lower()
+                            wname = _strip_agy_quotes(args.get("name")).lower()
+                            wmod_raw = _strip_agy_quotes(args.get("model"))
+                            wmod = normalize_agy_model(wmod_raw) if wmod_raw else "inherit"
+                            if act == "add" and wname:
+                                tasks_arg = args.get("tasks")
+                                n_raw = _strip_agy_quotes(args.get("n"))
+                                shard_cnt = 0
+                                if isinstance(tasks_arg, list) and len(tasks_arg) > 0:
+                                    shard_cnt = len(tasks_arg)
+                                elif n_raw.isdigit() and int(n_raw) > 1:
+                                    shard_cnt = int(n_raw)
+                                targets = [f"{wname}-{i}" for i in range(1, shard_cnt + 1)] if shard_cnt > 0 else [wname]
+                                for t_w in targets:
+                                    swarm_models.setdefault(t_w, []).append((ts_cur, wmod))
+                            elif act == "model" and wmod and wmod != "inherit":
+                                if not wname or wname == "coordinator":
+                                    cur_m = wmod
+                                    if first_m is None:
+                                        first_m = cur_m
+                                    if ts_cur:
+                                        model_timeline.append((ts_cur, cur_m))
+                                else:
+                                    swarm_models.setdefault(wname, []).append((ts_cur, wmod))
+                        elif tl == "invoke_subagent" and args:
+                            stype = _strip_agy_quotes(args.get("TypeName")).lower()
+                            smod_raw = _strip_agy_quotes(args.get("Model"))
+                            if smod_raw and smod_raw.lower() != "inherit":
+                                smod = normalize_agy_model(smod_raw)
+                            elif stype == "browser":
+                                smod = "Gemini Flash"
+                            else:
+                                smod = "inherit"
+                            pending_subagents.append(smod)
+
                     if "input_tokens" not in d and "output_tokens" not in d:
                         continue
                     sidx = d.get("step_index")
                     if sidx in seen_sidx or not d.get("created_at"):
                         continue
                     seen_sidx.add(sidx)
-                    step_cats: List[str] = []
-                    for tc in (d.get("tool_calls") or []):
-                        if isinstance(tc, dict):
-                            tname = str(tc.get("name") or "")
-                            args = tc.get("arguments")
-                            cmd = ""
-                            if isinstance(args, dict):
-                                cmd = str(args.get("CommandLine") or args.get("command") or "")
-                            if tname:
-                                step_cats.append(classify_tool(tname, cmd))
                     raw_steps.append((
                         d["created_at"],
                         cur_m,
@@ -408,13 +591,39 @@ def parse_agy_file(path: str) -> Dict[str, Any]:
                     pend_media = 0
     except OSError:
         pass
-    return {"first_m": first_m, "steps": raw_steps}
+    for mname, mmod in swarm_status_models.items():
+        if mname not in swarm_models:
+            swarm_models[mname] = [("", mmod)]
+    return {
+        "first_m": first_m,
+        "timeline": model_timeline,
+        "swarm_models": swarm_models,
+        "subagent_models": subagent_models,
+        "steps": raw_steps,
+    }
+
+
+def _lookup_timeline_model(timeline: List[Tuple[str, str]], ts_str: str) -> Optional[str]:
+    if not timeline:
+        return None
+    chosen: Optional[str] = None
+    for t_ts, t_mod in timeline:
+        if not t_ts or not ts_str or t_ts <= ts_str:
+            chosen = t_mod
+        elif chosen is None:
+            chosen = t_mod
+            break
+    return chosen
 
 
 def aggregate_agy(cache_entries: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
-    parents = load_agy_parents()
+    parents, agents = load_agy_hierarchy()
     paths = glob.glob(os.path.expanduser("~/.gemini/antigravity*/brain/*/.system_generated/logs/transcript.jsonl"))
     parsed_by_cid: Dict[str, Dict[str, Any]] = {}
+
+    # Prune legacy agy_v2 cache keys once upgraded to agy_v3
+    for old_k in [k for k in list(cache_entries.keys()) if k.startswith("agy_v2:")]:
+        cache_entries.pop(old_k, None)
 
     for p in paths:
         try:
@@ -422,7 +631,7 @@ def aggregate_agy(cache_entries: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
         except OSError:
             continue
         sig = f"{st.st_mtime_ns}:{st.st_size}"
-        ckey = f"agy_v2:{p}"
+        ckey = f"agy_v3:{p}"
         cached = cache_entries.get(ckey)
         if cached and cached.get("sig") == sig:
             pdata = cached["data"]
@@ -432,24 +641,56 @@ def aggregate_agy(cache_entries: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
         cid = p.split("/brain/")[1].split("/")[0]
         parsed_by_cid[cid] = pdata
 
-    def resolve_init_model(cid: str) -> str:
-        cur, visited = cid, set()
-        while cur and cur not in visited:
-            fm = (parsed_by_cid.get(cur) or {}).get("first_m")
-            if fm:
-                return fm
-            visited.add(cur)
-            cur = parents.get(cur, "")
+    def resolve_session_model_at(cid: str, ts_str: str, visited: Optional[set] = None) -> str:
+        if visited is None:
+            visited = set()
+        if not cid or cid in visited:
+            return "Gemini Pro"
+        visited.add(cid)
+        pdata = parsed_by_cid.get(cid) or {}
+
+        # 1. Own explicit UI / self-switch timeline
+        own_tl = pdata.get("timeline") or []
+        m_own = _lookup_timeline_model(own_tl, ts_str)
+        if m_own and m_own != "inherit":
+            return m_own
+        if pdata.get("first_m"):
+            return str(pdata["first_m"])
+
+        # 2. Check parent's Swarm roster or invoke_subagent model map
+        pid = parents.get(cid, "")
+        ag_name = (agents.get(cid) or "").strip().lower()
+        if pid:
+            ppdata = parsed_by_cid.get(pid) or {}
+            if ag_name:
+                sw_tl = (ppdata.get("swarm_models") or {}).get(ag_name) or []
+                sw_m = _lookup_timeline_model(sw_tl, ts_str)
+                if sw_m and sw_m != "inherit":
+                    return sw_m
+            sub_m = (ppdata.get("subagent_models") or {}).get(cid)
+            if sub_m and sub_m != "inherit":
+                return str(sub_m)
+            if ag_name == "browser":
+                return "Gemini Flash"
+            return resolve_session_model_at(pid, ts_str, visited)
+
         return "Gemini Pro"
 
     days_map: Dict[str, Dict[str, Any]] = {}
     for cid, pdata in parsed_by_cid.items():
-        base_m = resolve_init_model(cid)
+        pid = parents.get(cid, "")
+        ag_name = (agents.get(cid) or "").strip().lower()
+        has_dynamic_swarm_tl = bool(
+            pid and ag_name and len(((parsed_by_cid.get(pid) or {}).get("swarm_models") or {}).get(ag_name) or []) > 1
+        )
+        steps = pdata.get("steps", [])
+        first_ts = steps[0][0] if steps else ""
+        base_m = resolve_session_model_at(cid, first_ts)
         prev_ts: Optional[datetime] = None
         prev_ctx = 0
         sys_base = 0
         prev_cats: List[str] = []
-        for step in pdata.get("steps", []):
+        for step in steps:
             ts_str, step_m, i_tok, cr_tok, o_tok = step[0], step[1], step[2], step[3], step[4]
             step_cats = step[6] if len(step) > 6 else []
             u_chars = step[7] if len(step) > 7 else 0
@@ -457,8 +698,9 @@ def aggregate_agy(cache_entries: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
             dt = parse_iso_ts(ts_str)
             if not dt:
                 continue
+            eff_m = step_m or (resolve_session_model_at(cid, ts_str) if has_dynamic_swarm_tl else base_m)
             prev_ts, prev_ctx, sys_base = record_step(
-                days_map, dt, step_m or base_m, i_tok, 0, cr_tok, o_tok,
+                days_map, dt, eff_m, i_tok, 0, cr_tok, o_tok,
                 prev_ts, prev_ctx, 0, prev_cats, u_chars, has_med, sys_base,
             )
             prev_cats = step_cats
